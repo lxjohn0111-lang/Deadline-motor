@@ -112,7 +112,7 @@ export class Game {
 
     // First match starts immediately: straight into gameplay.
     const first = this.progress.data.sel.map !== 'rotation' && this.progress.isUnlocked(mapById(this.progress.data.sel.map))
-      ? this.progress.data.sel.map : 'mesa';
+      ? this.progress.data.sel.map : 'desk';
     this.loadMap(first);
     performance.mark('cl:map');
     onProgress(0.75);
@@ -233,14 +233,14 @@ export class Game {
 
     // Theme: sky, fog, lights, environment
     this.sky.applyTheme(theme);
-    this.scenery.apply(theme, this.arena.radius);
+    this.scenery.apply(theme, this.arena);
     this.renderer.setBloom(theme.post?.bloom ?? 0.5);
     this.scene.fog = new THREE.FogExp2(theme.fog.color, theme.fog.density);
     this.scene.background = new THREE.Color(theme.fog.color);
     if (this.envMap) this.envMap.dispose();
     this.envMap = buildEnvironment(this.renderer.r, theme);
     this.scene.environment = this.envMap;
-    this.scene.environmentIntensity = 0.75;
+    this.scene.environmentIntensity = theme.envI ?? 0.75;
     this.moon.color.set(theme.light.moon);
     this.moon.intensity = theme.light.moonI;
     this.moonDir = new THREE.Vector3(...theme.sky.moon).normalize();
@@ -655,6 +655,18 @@ export class Game {
           if (e.bike === P) { this.audio.boost(); this.rig.addTrauma(0.1); if (!menu) this.hud.popup('BOOST PAD', '»'); }
           if (this.isNearCamera(e.x, e.z, 60)) this.fx.ring(e.x, e.y + 0.08, e.z, new THREE.Color(0.2, 1, 0.8), 0.4, 1, 6);
           break;
+        case 'bumper':
+          this.arena.flashBumper(e.x, e.z);
+          if (this.isNearCamera(e.x, e.z, 80)) {
+            this.fx.sparkBurst(e.x, e.y + 1, e.z, new THREE.Color(1, 0.4, 0.9), 26, 10);
+            this.fx.ring(e.x, e.y + 0.1, e.z, new THREE.Color(1, 0.3, 0.9), 0.35, 1, 9);
+            this.audio.bumper(e.x, e.z);
+          }
+          if (e.bike === P) {
+            this.rig.addTrauma(0.3);
+            if (!menu) { P.match.score += 10; this.hud.popup('BUMPER', '+10'); }
+          }
+          break;
         case 'wall':
           if (this.isNearCamera(e.x, e.z, 70)) {
             this.fx.sparkBurst(e.x, e.y + 0.6, e.z, new THREE.Color(1, 0.75, 0.4), 10 + e.impact * 30, 6 + e.impact * 8);
@@ -666,7 +678,7 @@ export class Game {
           this.fx.flash(e.x, e.y + 1, e.z, 10, 0.4, e.bike.color);
           this.fx.ring(e.x, e.y + 0.1, e.z, e.bike.color, 0.6, 1, 9);
           if (e.bike === P && !menu) {
-            this.hud.announce('RESCUED', { sub: 'NEXT FALL COUNTS · STAY ON THE GRID', duration: 1600 });
+            this.hud.announce(this.mapDef.recoverText || 'RESCUED', { sub: 'NEXT FALL COUNTS', duration: 1600 });
             this.audio.shieldBreak();
             this.rig.snapBehind(P);
             this.airStartT = null;

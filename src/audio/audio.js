@@ -210,6 +210,14 @@ export class AudioEngine {
     [0, 7, 12].forEach((n, i) => this._tone({ freq: midi(76 + n), type: 'triangle', dur: 0.14, gain: 0.12, at: i * 0.04 }));
   }
 
+  bumper(x, z) {
+    const sp = this.spatial(x, z, 30);
+    const g = Math.min(1, sp.gain);
+    this._tone({ freq: 880, freqTo: 1320, type: 'square', dur: 0.12, gain: 0.12 * g, pan: sp.pan, filter: { freq: 3500 } });
+    this._tone({ freq: 1760, type: 'triangle', dur: 0.35, gain: 0.1 * g, at: 0.05, pan: sp.pan, reverb: 0.4 });
+    this._tone({ freq: 220, freqTo: 110, type: 'sine', dur: 0.2, gain: 0.3 * g, pan: sp.pan });
+  }
+
   bump(x, z) {
     const sp = this.spatial(x, z, 20);
     this._noise({ dur: 0.12, gain: 0.5 * sp.gain, type: 'bandpass', freq: 2200, q: 3, pan: sp.pan });

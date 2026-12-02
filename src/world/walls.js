@@ -114,7 +114,7 @@ export class WallSet {
         let pen;
         if (crossed) pen = r + Math.abs((cx - qx) * px + (cz - qz) * pz);
         else { nx /= d || 1; nz /= d || 1; px = nx; pz = nz; pen = r - d; }
-        if (!best || pen > best.pen) best = { pen, nx: px, nz: pz, x: qx, z: qz, y0: s.y0 };
+        if (!best || pen > best.pen) best = { pen, nx: px, nz: pz, x: qx, z: qz, y0: s.y0, kind: s.kind };
         return false;
       });
     }
@@ -124,6 +124,20 @@ export class WallSet {
     b.z += best.nz * (best.pen + 0.02);
     const dn = fx * best.nx + fz * best.nz;
     let impact = 0;
+    if (best.kind === 'bumper' && dn < -0.02) {
+      // pinball bumper: real reflection plus a kick, but never straight back into your own trail
+      impact = Math.max(0.5, -dn);
+      let rx = fx - 2 * dn * best.nx, rz = fz - 2 * dn * best.nz;
+      if (-(rx * fx + rz * fz) > 0.55) {
+        let tx = -best.nz, tz = best.nx;
+        if (tx * fx + tz * fz < 0) { tx = -tx; tz = -tz; }
+        rx = tx * 0.8 + best.nx * 0.6; rz = tz * 0.8 + best.nz * 0.6;
+      }
+      b.h = Math.atan2(rx, rz);
+      b.speed = Math.max(b.speed * 1.05, 40);
+      b.steerSm = 0;
+      return { impact, x: best.x, z: best.z, y: Math.max(b.y, best.y0), bumper: true };
+    }
     if (dn < -0.02) {
       impact = -dn;
       // tangent direction closest to the current heading (or the way the rider is steering when head-on)

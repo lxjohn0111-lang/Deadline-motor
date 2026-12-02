@@ -216,6 +216,30 @@ export function makeFloorMaterial(theme, marks, detail, reflection, zoneUniforms
             neon += lineAA(uHalf.y - 0.5 - r, 0.12) + lineAA(r - 18.0, 0.08) * 0.8;
             float hex = abs(fract(atan(p.y, p.x - (r1 < r2 ? uCenters.x : uCenters.y)) / 6.2831853 * 6.0) - 0.5);
             paint += lineAA(hex * r, 0.2) * step(24.0, r) * step(r, uHalf.y - 8.0) * 0.6;
+          } else if (uMarkMode == 6) {
+            // city streets: blocks every 70 m, 22 m wide roads with dashed centre lines and zebra crossings
+            vec2 c = (fract(p / 70.0 + 0.5) - 0.5) * 70.0;
+            float inX = step(abs(c.x), 11.0), inZ = step(abs(c.y), 11.0);
+            paint += lineAA(c.x, 0.16) * dashAA(p.y + 1.5, 6.0, 0.5) * (1.0 - inZ);
+            paint += lineAA(c.y, 0.16) * dashAA(p.x + 1.5, 6.0, 0.5) * (1.0 - inX);
+            paint += (lineAA(abs(c.x) - 10.3, 0.12) * (1.0 - inZ) + lineAA(abs(c.y) - 10.3, 0.12) * (1.0 - inX)) * 0.8;
+            float cwz = step(11.8, abs(c.y)) * step(abs(c.y), 16.0) * inX * step(0.5, fract(c.x / 2.2));
+            float cwx = step(11.8, abs(c.x)) * step(abs(c.x), 16.0) * inZ * step(0.5, fract(c.y / 2.2));
+            paint += (cwz + cwx) * 0.9;
+          } else if (uMarkMode == 7) {
+            // pinball playfield art: lane arrows, rings around the bumper area, star inserts
+            float r = length(p - vec2(0.0, 75.0));
+            paint += lineAA(r - 34.0, 0.4) + lineAA(r - 38.0, 0.2);
+            vec2 q = vec2(abs(p.x) - 30.0, mod(p.y + 150.0, 24.0) - 12.0);
+            float arrow = lineAA(q.y - abs(q.x) * 0.9, 0.5) * step(abs(q.x), 4.5);
+            neon += arrow * step(-110.0, p.y) * step(p.y, 40.0);
+            vec2 st = (fract(p / 18.0 + 0.5) - 0.5) * 18.0;
+            neon += smoothstep(1.3, 0.9, length(st)) * step(0.5, fract(sin(dot(floor(p / 18.0 + 0.5), vec2(12.9, 78.2))) * 43758.5)) * 0.5;
+            paint += lineAA(abs(p.x) - 62.0, 0.3) * step(-120.0, p.y) * step(p.y, 100.0);
+          } else if (uMarkMode == 8) {
+            // countertop tiles with grout
+            vec2 g = abs(fract(p / 6.0 + 0.5) - 0.5) * 6.0;
+            paint += max(lineAA(g.x, 0.09), lineAA(g.y, 0.09));
           }
           paint = clamp(paint, 0.0, 1.0);
           return vec2(paint, clamp(neon, 0.0, 1.0) + seams * 0.0001);
@@ -228,7 +252,21 @@ export function makeFloorMaterial(theme, marks, detail, reflection, zoneUniforms
         vec2 seamP = abs(fract(vWPos.xz / 12.0 + 0.5) - 0.5) * 12.0;
         float seam = max(lineAA(seamP.x, 0.035), lineAA(seamP.y, 0.035));
         vec3 baseCol = mix(uBase2, diffuseColor.rgb, clamp(det.r * 1.25 + (det2.r - 0.5) * 0.6, 0.0, 1.0));
-        baseCol *= 1.0 - seam * 0.45;
+        if (uMarkMode == 5) {
+          // varnished wood planks
+          float plank = floor(vWPos.z / 9.0);
+          float off = fract(sin(plank * 12.9898) * 43758.5453) * 60.0;
+          float grain = texture2D(tDetail, vec2((vWPos.x + off) * 0.004, vWPos.z * 0.11)).r;
+          float rings = sin((vWPos.x + off) * 0.22 + grain * 14.0) * 0.5 + 0.5;
+          baseCol = mix(uBase2, diffuseColor.rgb, clamp(grain * 0.9 + rings * 0.35, 0.0, 1.0));
+          baseCol *= 0.88 + 0.24 * fract(sin(plank * 78.233) * 43758.5453);
+          float pz = abs(fract(vWPos.z / 9.0 + 0.5) - 0.5) * 9.0;
+          baseCol *= 1.0 - lineAA(pz, 0.04) * 0.55;
+        } else if (uMarkMode == 8 || uMarkMode == 6) {
+          baseCol *= 1.0 - seam * 0.1;
+        } else {
+          baseCol *= 1.0 - seam * 0.45;
+        }
         float paintWear = smoothstep(0.25, 0.6, det.r + det2.b * 0.3);
         diffuseColor.rgb = mix(baseCol, uPaint * 0.7, mk.x * paintWear * 0.85);
         float wetMask = clamp(det2.g * 1.2 + det.g * 0.5, 0.0, 1.0) * uWet;

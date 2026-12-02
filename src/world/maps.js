@@ -20,6 +20,9 @@ const mound = (cx, cz, w, len, rot, h, top) => ({ type: 'mound', cx, cz, w, len,
 const pad = (type, x, z, rot, w = 7, l = 9) => ({ type, x, z, rot, w, l });
 const box = (x, z, w, d, h, style, rot = 0, y = 0) => ({ x, z, w, d, h, y, rot, style });
 const low = (x1, z1, x2, z2, h = 1.2) => ({ x1, z1, x2, z2, h });
+const cyl = (x, z, r, h, style, y = 0) => ({ x, z, r, w: r * 2, d: r * 2, h, y, style });
+// 4x4 city blocks between 22 m wide streets every 70 m
+const CITY_BLOCKS = [-105, -35, 35, 105].flatMap((x) => [-105, -35, 35, 105].map((z) => [x, z]));
 const toCenter = (x, z) => Math.atan2(-x, -z);
 
 const ring = (n, r, y = 0, offset = 0) => {
@@ -33,12 +36,206 @@ const ring = (n, r, y = 0, offset = 0) => {
 const tangential = (pts, dir = 1) => pts.map((p) => ({ ...p, h: toCenter(p.x, p.z) + dir * 0.9 }));
 
 export const MAPS = [
+  // ------------------------------------------------------------------ GIANT'S DESK
+  {
+    id: 'desk',
+    name: "GIANT'S DESK",
+    desc: 'Shrunk to toy size on a huge wooden desk. Ruler ramps, book towers, pencil hurdles and a laptop to cross.',
+    level: 1,
+    size: 300,
+    recoverText: 'CAUGHT! BACK ON THE DESK',
+    surfaces: [
+      R(0, 0, 300, 180, 0, { thick: 6 }),
+      R(-10, 35, 44, 31, 0.06, { thick: 0.06, look: 'paper', rot: 0.25 }),
+      R(110, -12, 31, 44, 0.06, { thick: 0.06, look: 'paper', rot: -0.4 }),
+      R(-80, -35, 50, 34, 2.2, { thick: 2.2, look: 'laptop' }),
+      ramp(-80, -12, 20, 12, PI, 0, 2.2),
+      R(0, -15, 66, 20, 3, { thick: 3, look: 'keyboard' }),
+      ramp(-41, -15, 20, 16, PI / 2, 0, 3),
+      ramp(41, -15, 20, 16, -PI / 2, 0, 3),
+      R(70, 30, 40, 30, 4.5, { thick: 4.5, look: 'book', color: 0x7a2a2a, title: 'ATLAS' }),
+      R(75, 30, 30, 22, 8.5, { thick: 4, look: 'book', color: 0x2a4a7a, title: 'POEMS' }),
+      { ...ramp(70, 2, 7, 26, 0, 0, 4.5), look: 'ruler' },
+      { ...ramp(56, 30, 6, 10, PI / 2, 4.5, 8.5), look: 'ruler' },
+      R(20, -55, 12, 12, 1.5, { thick: 1.5, look: 'sticky' }),
+      ramp(20, -45, 8, 8, PI, 0, 1.5),
+      R(-110, 45, 22, 11, 1.2, { thick: 1.2, look: 'phone' }),
+      ramp(-110, 54.5, 11, 8, PI, 0, 1.2),
+    ],
+    obstacles: [
+      cyl(-45, 62, 6, 15, 'mug'),
+      box(132, 55, 6, 22, 7.5, 'stapler', 0.4),
+      cyl(125, -65, 11, 4.5, 'lampbase'),
+      box(40, -50, 7.5, 3, 1.5, 'eraser', 0.6),
+      cyl(-130, -60, 8, 18, 'cup'),
+    ],
+    walls: [
+      { ...low(-60, 15, -32, 22, 1.05), style: 'pencil' },
+      { ...low(100, -45, 125, -30, 1.05), style: 'pencil' },
+      { ...low(25, 70, 55, 64, 1.1), style: 'pen' },
+    ],
+    props: [{ type: 'desklamp', x: 125, z: -65, h: 55, tx: 90, tz: -30, power: 1400 }],
+    pads: [
+      pad('boost', -140, 10, 0), pad('boost', 140, -5, PI), pad('boost', 0, 78, -PI / 2),
+      pad('jump', -30, -72, toCenter(-30, -72)), pad('jump', 100, 72, toCenter(100, 72)),
+    ],
+    spawns: [
+      { x: -140, z: -20, h: 0 }, { x: 140, z: 20, h: PI }, { x: 30, z: 78, h: -PI / 2 },
+      { x: -60, z: -78, h: PI / 2 }, { x: 95, z: -82, h: -PI / 2 }, { x: -100, z: 78, h: PI / 2 },
+    ],
+    pickups: [
+      { x: -80, z: -35, y: 2.2 }, { x: 75, z: 30, y: 8.5 }, { x: 0, z: -15, y: 3 }, { x: 20, z: -55, y: 1.5 },
+      { x: -110, z: 45, y: 1.2 }, { x: 0, z: 60 }, { x: -130, z: 0 }, { x: 130, z: -40 }, { x: 60, z: -60 },
+    ],
+    marks: { mode: 5, half: 90, halfX: 150 },
+    theme: 'desk',
+  },
+  // ------------------------------------------------------------------ DOWNTOWN DASH
+  {
+    id: 'downtown',
+    name: 'DOWNTOWN DASH',
+    desc: 'Street race through the city at sunset. Jump parked cars, carve the plaza, launch off the parking garage.',
+    level: 1,
+    size: 300,
+    surfaces: [
+      R(0, 0, 300, 300),
+      ...CITY_BLOCKS.filter(([x, z]) => !(Math.abs(x) < 50 && Math.abs(z) < 50) && !(x === 105 && z === -105))
+        .map(([x, z]) => R(x, z, 48, 48, 0.22, { thick: 0.24, look: 'sidewalk' })),
+      R(0, 0, 118, 118, 0.22, { thick: 0.24, look: 'plaza' }),
+      { ...mound(-32, 0, 14, 26, 0, 2.4, 8), base: 0.22 }, { ...mound(32, 0, 14, 26, 0, 2.4, 8), base: 0.22 },
+      { ...mound(0, -32, 14, 26, PI / 2, 2.4, 8), base: 0.22 }, { ...mound(0, 32, 14, 26, PI / 2, 2.4, 8), base: 0.22 },
+      R(105, -105, 48, 48, 6, { thick: 6, look: 'garage' }),
+      ramp(105, -70, 10, 22, PI, 0, 6),
+    ],
+    obstacles: [
+      ...CITY_BLOCKS.filter(([x, z]) => !(Math.abs(x) < 50 && Math.abs(z) < 50) && !(x === 105 && z === -105) && !(x === -105 && z === 105))
+        .map(([x, z], i) => box(x, z, 40, 40, [38, 62, 26, 48, 80, 34, 55, 44, 70, 30][i % 10], 'building', 0, 0.22)),
+      cyl(0, 0, 7, 2.4, 'fountain', 0.22),
+      cyl(50, 20, 1.3, 9, 'tree', 0.22), cyl(-50, -20, 1.3, 9, 'tree', 0.22), cyl(20, -50, 1.3, 9, 'tree', 0.22), cyl(-20, 50, 1.3, 9, 'tree', 0.22),
+      box(-115, 95, 1.9, 4.4, 1.45, 'car', 0, 0.22), box(-105, 95, 1.9, 4.4, 1.45, 'car', 0, 0.22), box(-95, 95, 1.9, 4.4, 1.45, 'car', 0, 0.22),
+      box(-112, 118, 1.9, 4.4, 1.45, 'car', 0, 0.22), box(-98, 118, 1.9, 4.4, 1.45, 'car', 0, 0.22),
+      box(63, -40, 1.9, 4.4, 1.45, 'car'), box(63, 15, 1.9, 4.4, 1.45, 'car'), box(77, 100, 1.9, 4.4, 1.45, 'car', PI),
+      box(-63, 45, 1.9, 4.4, 1.45, 'car'), box(-77, -20, 1.9, 4.4, 1.45, 'car', PI), box(-63, -105, 1.9, 4.4, 1.45, 'car'),
+      box(-40, 63, 1.9, 4.4, 1.45, 'car', PI / 2), box(20, 77, 1.9, 4.4, 1.45, 'car', PI / 2), box(120, 63, 1.9, 4.4, 1.45, 'car', PI / 2),
+      box(-125, -77, 1.9, 4.4, 1.45, 'car', PI / 2), box(45, -63, 1.9, 4.4, 1.45, 'car', PI / 2),
+    ],
+    walls: [low(62, 105, 78, 105), low(-105, -62, -105, -78)],
+    props: [-70, 0, 70].flatMap((ix) => [-70, 0, 70].flatMap((iz) => (ix === 0 && iz === 0 ? [] : [[13, 13], [13, -13], [-13, 13], [-13, -13]]
+      .map(([ox, oz]) => ({ type: 'streetlight', x: ix + ox, z: iz + oz, rot: Math.atan2(-ox, -oz) }))))),
+    pads: [
+      pad('boost', -140, 0, 0), pad('boost', 140, 0, PI), pad('boost', 0, -140, PI / 2), pad('boost', 0, 140, -PI / 2),
+      pad('jump', 70, 70, toCenter(70, 70)), pad('jump', -70, -70, toCenter(-70, -70)),
+      pad('jump', 70, -70, toCenter(70, -70)), pad('jump', -70, 70, toCenter(-70, 70)),
+    ],
+    spawns: [
+      { x: -70, z: 110, h: PI }, { x: 70, z: -110, h: 0 }, { x: 110, z: 70, h: -PI / 2 },
+      { x: -110, z: -70, h: PI / 2 }, { x: 140, z: -30, h: 0 }, { x: -140, z: 30, h: PI },
+    ],
+    pickups: [
+      { x: 70, z: 0 }, { x: -70, z: 0 }, { x: 0, z: -100 }, { x: 0, z: 100 }, { x: 140, z: 100 }, { x: -140, z: -100 },
+      { x: 100, z: 140 }, { x: -100, z: -140 }, { x: 0, z: 18, y: 0.22 }, { x: 105, z: -105, y: 6 },
+    ],
+    marks: { mode: 6, half: 150 },
+    theme: 'downtown',
+  },
+  // ------------------------------------------------------------------ KITCHEN COUNTER
+  {
+    id: 'kitchen',
+    name: 'KITCHEN COUNTER',
+    desc: 'Toy-sized chaos by the sink. Cross the wooden spoon, boost the ramps over the water, hop the plates.',
+    level: 2,
+    size: 320,
+    recoverText: 'SPLASH! FISHED OUT OF THE SINK',
+    surfaces: [
+      R(-90, 0, 140, 140, 0, { thick: 6 }),
+      R(95, 0, 130, 140, 0, { thick: 6 }),
+      R(5, -55, 50, 30, 0, { thick: 6 }),
+      R(5, 55, 50, 30, 0, { thick: 6 }),
+      R(5, 0, 52, 6, 0.4, { thick: 0.6, look: 'spoon' }),
+      ramp(-30, 25, 10, 12, PI / 2, 0, 3.2),
+      ramp(40, -25, 10, 12, -PI / 2, 0, 3.2),
+      R(-100, -30, 50, 34, 1.5, { thick: 1.5, look: 'board' }),
+      ramp(-100, -51, 20, 8, 0, 0, 1.5),
+      { type: 'circle', cx: -130, cz: 45, r: 13, y: 0.7, thick: 0.7, look: 'plate' },
+      { type: 'circle', cx: 110, cz: 40, r: 13, y: 0.7, thick: 0.7, look: 'plate' },
+    ],
+    obstacles: [
+      box(-55, 58, 30, 10, 45, 'cereal', 0.1),
+      box(120, -45, 26, 16, 28, 'toaster'),
+      cyl(70, 45, 12, 9, 'bowl'),
+      cyl(150, 55, 3.5, 12, 'shaker'),
+      cyl(-150, 60, 6, 30, 'roll'),
+    ],
+    walls: [
+      { ...low(-80, 20, -52, 34, 1.0), style: 'chopstick' },
+      { ...low(-84, 8, -56, 20, 1.0), style: 'chopstick' },
+      { ...low(100, 5, 135, 12, 1.0), style: 'chopstick' },
+    ],
+    noWalls: [{ x: -20, z: 25, r: 7 }, { x: 30, z: -25, r: 7 }],
+    props: [{ type: 'sink', x: 5, z: 0, w: 50, d: 80, depth: 30 }],
+    pads: [
+      pad('boost', -62, 25, PI / 2), pad('boost', 72, -25, -PI / 2),
+      pad('jump', -140, -20, toCenter(-140, -20)), pad('jump', 145, 0, toCenter(145, 0)),
+    ],
+    spawns: [
+      { x: -135, z: -60, h: 0.6 }, { x: 140, z: 60, h: PI + 0.6 }, { x: 140, z: -15, h: -PI / 2 },
+      { x: -140, z: 15, h: PI / 2 }, { x: 5, z: -60, h: PI / 2 }, { x: 5, z: 60, h: -PI / 2 },
+    ],
+    pickups: [
+      { x: 5, z: 0, y: 0.4 }, { x: -100, z: -30, y: 1.5 }, { x: -130, z: 45, y: 0.7 }, { x: 110, z: 40, y: 0.7 },
+      { x: 5, z: -55 }, { x: 5, z: 55 }, { x: -60, z: -50 }, { x: 90, z: -60 }, { x: 140, z: 10 },
+    ],
+    marks: { mode: 8, half: 70, halfX: 160 },
+    theme: 'kitchen',
+  },
+  // ------------------------------------------------------------------ PINBALL PANIC
+  {
+    id: 'pinball',
+    name: 'PINBALL PANIC',
+    desc: 'A giant pinball table. Bumpers bounce you, the wire ramp loops overhead, the plunger lane fires you up-table.',
+    level: 3,
+    size: 300,
+    recoverText: 'BALL SAVED!',
+    surfaces: [
+      R(0, 0, 170, 300),
+      ramp(-72, -60, 10, 40, 0, 0, 6),
+      R(-72, 20, 10, 120, 6, { thick: 0.6, look: 'wire' }),
+      ramp(-72, 100, 10, 40, 0, 6, 0),
+    ],
+    obstacles: [
+      cyl(0, 80, 5, 3, 'bumper'), cyl(-24, 58, 5, 3, 'bumper'), cyl(24, 58, 5, 3, 'bumper'),
+      cyl(-42, 100, 4.5, 3, 'bumper'), cyl(42, 100, 4.5, 3, 'bumper'),
+      box(-45, -95, 4, 22, 2.5, 'sling', 0.45), box(45, -95, 4, 22, 2.5, 'sling', -0.45),
+    ],
+    walls: [
+      { ...low(-40, -122, -12, -136, 1.2), style: 'flipper' }, { ...low(40, -122, 12, -136, 1.2), style: 'flipper' },
+      { ...low(-62, -78, -50, -118, 1.2), style: 'rail' }, { ...low(60, -78, 50, -118, 1.2), style: 'rail' },
+      ...[-30, -10, 10, 30].map((x) => ({ ...low(x, 122, x, 144, 1.2), style: 'rail' })),
+      { ...low(66, -150, 66, 95, 1.2), style: 'rail' },
+    ],
+    noWalls: [{ x: 0, z: -150, r: 11 }],
+    props: [{ type: 'backbox', x: 0, z: 162, w: 170, h: 90 }],
+    pads: [
+      pad('boost', 76, -120, 0, 8, 10), pad('boost', 76, -60, 0, 8, 10), pad('boost', 76, 0, 0, 8, 10), pad('boost', 76, 60, 0, 8, 10),
+      pad('jump', -50, 20, toCenter(-50, 20)), pad('jump', 50, 20, toCenter(50, 20)),
+    ],
+    spawns: [
+      { x: 76, z: -130, h: 0 }, { x: -50, z: -60, h: 0.3 }, { x: 35, z: -50, h: -0.3 },
+      { x: -20, z: 135, h: PI }, { x: 20, z: 135, h: PI }, { x: 0, z: 20, h: PI },
+    ],
+    pickups: [
+      { x: 0, z: 40 }, { x: -50, z: 60 }, { x: 50, z: 60 }, { x: -72, z: 20, y: 6 }, { x: 76, z: 100 },
+      { x: 0, z: -60 }, { x: -30, z: -20 }, { x: 30, z: -20 }, { x: 0, z: 118 },
+    ],
+    marks: { mode: 7, half: 150, halfX: 85 },
+    theme: 'pinball',
+  },
   // ------------------------------------------------------------------ 1
   {
     id: 'basin',
     name: 'NEON BASIN',
     desc: 'A huge walled deck above the city. Hump, kickers and boost lanes everywhere.',
-    level: 1,
+    level: 5,
     size: 280,
     surfaces: [
       R(0, 0, 280, 280),
@@ -97,7 +294,7 @@ export const MAPS = [
     id: 'harbor',
     name: 'HARBOR YARD',
     desc: 'Night shift at the container port. Ride the elevated lane, jump the container rows.',
-    level: 1,
+    level: 2,
     size: 340,
     surfaces: [
       R(0, 0, 340, 240, 0, { thick: 4 }),
@@ -136,7 +333,7 @@ export const MAPS = [
     id: 'glacier',
     name: 'GLACIER RIFT',
     desc: 'Two ice shelves split by a bottomless rift. Take the bridges or boost the ramps across.',
-    level: 2,
+    level: 3,
     size: 300,
     surfaces: [
       R(0, 77, 300, 134, 0, { thick: 80 }),
@@ -176,7 +373,7 @@ export const MAPS = [
     id: 'rooftop',
     name: 'ROOFTOP RUSH',
     desc: 'Five skyscraper roofs linked by ramps and skybridges. Launch pad shortcut to the helipad.',
-    level: 3,
+    level: 4,
     size: 300,
     surfaces: [
       R(-90, -60, 110, 100, 0, { thick: 70 }),
@@ -217,7 +414,7 @@ export const MAPS = [
     id: 'halo',
     name: 'CRIMSON HALO',
     desc: 'A giant ring around a bottomless core. Launch off the island pad, carve the six humps.',
-    level: 4,
+    level: 6,
     size: 300,
     surfaces: [
       { type: 'ring', cx: 0, cz: 0, r0: 40, r1: 150, y: 0 },
@@ -248,7 +445,7 @@ export const MAPS = [
     id: 'orbital',
     name: 'ORBITAL STATION',
     desc: 'Low gravity in orbit. Every jump is huge. Climb the core, fly down the arms.',
-    level: 6,
+    level: 7,
     size: 360,
     gravity: 0.6,
     surfaces: [
@@ -284,7 +481,7 @@ export const MAPS = [
     id: 'decks',
     name: 'TWIN DECKS',
     desc: 'A sky deck stacked over a wide floor. Drop off the edges onto your rivals below.',
-    level: 8,
+    level: 9,
     size: 320,
     surfaces: [
       R(0, 0, 320, 220),
@@ -317,7 +514,7 @@ export const MAPS = [
     id: 'ziggurat',
     name: 'GOLDEN ZIGGURAT',
     desc: 'Three desert terraces. Ramps up, cliff drops down, and a launch pad off the summit.',
-    level: 10,
+    level: 11,
     size: 300,
     surfaces: [
       R(0, 0, 300, 300, 0, { thick: 30 }),
@@ -347,6 +544,46 @@ export const MAPS = [
 
 // Themes keep glare low: dark floors, restrained neon, per-map bloom.
 export const THEMES = {
+  downtown: {
+    floor: { base: 0x3a3c40, base2: 0x2c2e32, rough: 0.62, paint: 0xe8e4d8, neon: 0xffc070, neonI: 0, wet: 0.3, tile: 8 },
+    side: 0x5a5a5e, edge: 0xffc070, under: 0x1a1a1c, barrier: 'concrete', edgeGlow: false, rampColor: 0x6a6a6c,
+    sky: { top: 0x2a3a6a, mid: 0x8a6a8a, horizon: 0xf09a6a, glow: 0xffb070, moon: [-0.5, 0.16, -0.85], moonSize: 0.05, stars: 0, sun: 1 },
+    fog: { color: 0xa88a8a, density: 0.0012 },
+    light: { moon: 0xffcf9a, moonI: 2.3, hemiSky: 0xa8b0d0, hemiGround: 0x5a4a40, hemiI: 1.05, exposure: 1.0 },
+    post: { bloom: 0.3 }, envI: 0.5,
+    scenery: { type: 'street' },
+    city: 0xffd090, clouds: 0x8a6a7a,
+  },
+  desk: {
+    floor: { base: 0x8a5632, base2: 0x5e3820, rough: 0.32, paint: 0x000000, neon: 0xffffff, neonI: 0, wet: 0.35, tile: 10 },
+    side: 0x5a3420, edge: 0xffd8a0, under: 0x3a2214, barrier: 'curb', edgeGlow: false, rampColor: 0x9ea2a8,
+    sky: { top: 0x6a9ad8, mid: 0xa8c8e8, horizon: 0xf0e0c8, glow: 0xffe0b0, moon: [-0.15, 0.6, -0.78], moonSize: 0.04, stars: 0, sun: 1 },
+    fog: { color: 0x6a5a4a, density: 0.0003 },
+    light: { moon: 0xfff0dc, moonI: 1.35, hemiSky: 0xd8d0c0, hemiGround: 0x5a3e28, hemiI: 0.55, exposure: 0.82 },
+    post: { bloom: 0.2 }, envI: 0.28,
+    scenery: { type: 'room', style: 'study' },
+    city: 0xffe0b0, clouds: 0xffffff,
+  },
+  kitchen: {
+    floor: { base: 0x6e665e, base2: 0x544c46, rough: 0.28, paint: 0x2e2a26, neon: 0xffffff, neonI: 0, wet: 0.55, tile: 10 },
+    side: 0xb0a89c, edge: 0xffe0b0, under: 0x2a2420, barrier: 'curb', edgeGlow: false, rampColor: 0xa87a4a,
+    sky: { top: 0x6a9ad8, mid: 0xa8c8e8, horizon: 0xf0e0c8, glow: 0xffe0b0, moon: [0.2, 0.62, 0.75], moonSize: 0.04, stars: 0, sun: 1 },
+    fog: { color: 0x6a6460, density: 0.0003 },
+    light: { moon: 0xfff4e0, moonI: 1.3, hemiSky: 0xd0d8e0, hemiGround: 0x4a3e32, hemiI: 0.55, exposure: 0.82 },
+    post: { bloom: 0.2 }, envI: 0.28,
+    scenery: { type: 'room', style: 'kitchen' },
+    city: 0xffe0b0, clouds: 0xffffff,
+  },
+  pinball: {
+    floor: { base: 0x161c42, base2: 0x0c1030, rough: 0.22, paint: 0x3ae0ff, neon: 0xff3ad0, neonI: 0.6, wet: 0.65, tile: 10 },
+    side: 0x2a2a34, edge: 0xff4ad8, under: 0x0a0a12, barrier: 'chrome', edgeGlow: false, rampColor: 0x9aa0b0,
+    sky: { top: 0x020208, mid: 0x0a0818, horizon: 0x1a1030, glow: 0xff3ad0, moon: [0.1, 0.9, -0.4], moonSize: 0.02, stars: 0.3 },
+    fog: { color: 0x05060c, density: 0.0006 },
+    light: { moon: 0xd0d8ff, moonI: 1.5, hemiSky: 0x6a6aa8, hemiGround: 0x180c24, hemiI: 1.0, exposure: 1.15 },
+    post: { bloom: 0.5 },
+    scenery: { type: 'arcade' },
+    city: 0xff3ad0, clouds: 0x100818,
+  },
   basin: {
     floor: { base: 0x3b3f47, base2: 0x2a2d34, rough: 0.5, paint: 0xc9962c, neon: 0xff8a1f, neonI: 0.55, wet: 0.45, tile: 12 },
     side: 0x15171c, edge: 0xff9a2e, under: 0x0a0b0f,

@@ -1,6 +1,7 @@
 // Sky dome, distant city far below the floating arenas, cloud deck and image-based lighting.
 import * as THREE from 'three';
 import { seeded } from '../core/utils.js';
+import { windowSkyTexture, wallpaperTexture, spinesTexture, cabinetTexture, checkerTexture, carpetTexture, arcadeScreenTexture, woodTexture } from './looks.js';
 
 const col = (hex) => new THREE.Color(hex);
 
@@ -566,6 +567,126 @@ export class Planet {
   }
 }
 
+
+// ---------- Giant rooms around the miniature arenas (study desk, kitchen counter, arcade) ----------
+export class Room {
+  constructor(style, bounds) {
+    this.group = new THREE.Group();
+    this.style = style;
+    const S = 900;
+    const floorY = style === 'kitchen' ? -135 : style === 'arcade' ? -140 : -115;
+    const H = 700;
+    const keep = [];
+    this.keep = keep;
+    const std = (o) => { const m = new THREE.MeshStandardMaterial(o); keep.push(m); return m; };
+    const mesh = (g, m, cast = false) => { keep.push(g); const x = new THREE.Mesh(g, m); x.castShadow = cast; x.receiveShadow = true; this.group.add(x); return x; };
+    const rep = (t, x, y) => { const c = t.clone(); c.needsUpdate = true; c.repeat.set(x, y); keep.push(c); return c; };
+
+    // floor, walls, ceiling
+    const floorTex = style === 'kitchen' ? rep(checkerTexture('#c8c0b0', '#6a5e50'), 24, 24)
+      : style === 'arcade' ? rep(carpetTexture(), 30, 30) : rep(woodTexture(false), 30, 30);
+    mesh(new THREE.PlaneGeometry(S * 2, S * 2).rotateX(-Math.PI / 2).translate(0, floorY, 0), std({ map: floorTex, roughness: style === 'arcade' ? 1 : 0.5 }));
+    const wallTex = style === 'kitchen' ? rep(wallpaperTexture('#8a9a8c', '#7e8e80'), 30, 12)
+      : style === 'arcade' ? rep(wallpaperTexture('#100c1a', '#181226'), 30, 12) : rep(wallpaperTexture('#7a6450', '#6e5946'), 30, 12);
+    const wallMat = std({ map: wallTex, roughness: 0.9, side: THREE.DoubleSide });
+    for (const [x, z, ry] of [[0, -S, 0], [0, S, Math.PI], [-S, 0, Math.PI / 2], [S, 0, -Math.PI / 2]]) {
+      const w = mesh(new THREE.PlaneGeometry(S * 2, H), wallMat);
+      w.position.set(x, floorY + H / 2, z);
+      w.rotation.y = ry;
+    }
+    mesh(new THREE.PlaneGeometry(S * 2, S * 2).rotateX(Math.PI / 2).translate(0, floorY + H, 0), std({ color: style === 'arcade' ? 0x08060c : 0xd8d2c6, roughness: 1 }));
+
+    if (style !== 'arcade') {
+      // big sunny window
+      const win = mesh(new THREE.PlaneGeometry(620, 380), new THREE.MeshBasicMaterial({ map: windowSkyTexture(), color: new THREE.Color(1.6, 1.6, 1.6) }));
+      win.position.set(-80, floorY + 330, -S + 1);
+      keep.push(win.material);
+      // ceiling light
+      mesh(new THREE.CylinderGeometry(60, 60, 8, 32).translate(0, floorY + H - 4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.45, 1.3) }));
+    }
+
+    const b = bounds;
+    const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+    const w = b.maxX - b.minX, d = b.maxZ - b.minZ;
+    if (style === 'study') {
+      const wood = std({ map: rep(woodTexture(false), 4, 1), roughness: 0.5 });
+      const legH = -6 - floorY;
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        mesh(new THREE.BoxGeometry(10, legH, 10).translate(cx + sx * (w / 2 - 8), floorY + legH / 2, cz + sz * (d / 2 - 8)), wood, true);
+      }
+      mesh(new THREE.BoxGeometry(70, legH * 0.6, d - 20).translate(b.maxX - 45, -6 - legH * 0.3, cz), wood, true);
+      // chair
+      const chair = std({ color: 0x2a2c34, roughness: 0.7 });
+      mesh(new THREE.BoxGeometry(80, 10, 80).translate(cx, floorY + 75, b.maxZ + 70), chair, true);
+      mesh(new THREE.BoxGeometry(80, 110, 10).translate(cx, floorY + 135, b.maxZ + 108), chair, true);
+      mesh(new THREE.CylinderGeometry(4, 4, 70, 8).translate(cx, floorY + 35, b.maxZ + 70), chair, true);
+      // bookshelf
+      const shelf = std({ color: 0x4a2e1c, roughness: 0.6 });
+      const spines = std({ map: rep(spinesTexture(), 1, 1), roughness: 0.8 });
+      mesh(new THREE.BoxGeometry(60, 480, 340).translate(S - 32, floorY + 240, 120), shelf, true);
+      for (let i = 0; i < 4; i++) {
+        mesh(new THREE.PlaneGeometry(320, 90).rotateY(-Math.PI / 2).translate(S - 63, floorY + 70 + i * 110, 120), spines);
+      }
+      // rug and a plant
+      mesh(new THREE.PlaneGeometry(500, 340).rotateX(-Math.PI / 2).translate(cx, floorY + 0.5, cz + 60), std({ color: 0x5a2a2a, roughness: 1 }));
+      mesh(new THREE.CylinderGeometry(40, 30, 70, 24).translate(-S + 120, floorY + 35, -S + 160), std({ color: 0x8a5a3a, roughness: 0.8 }), true);
+      const leaf = std({ color: 0x2f5a2a, roughness: 0.8, flatShading: true });
+      for (let i = 0; i < 6; i++) mesh(new THREE.IcosahedronGeometry(45 - i * 4, 0).translate(-S + 120 + Math.sin(i) * 25, floorY + 110 + i * 28, -S + 160 + Math.cos(i * 2) * 25), leaf, true);
+    } else if (style === 'kitchen') {
+      const cab = std({ map: rep(cabinetTexture(), Math.round(w / 40), 3), roughness: 0.6 });
+      mesh(new THREE.BoxGeometry(w + 20, -6 - floorY - 10, d - 6).translate(cx, (floorY + 10 - 6) / 2, cz - 4), cab, true);
+      mesh(new THREE.BoxGeometry(w + 20, 10, d - 20).translate(cx, floorY + 5, cz - 12), std({ color: 0x1a1a1a }), false);
+      // back wall right behind the counter: tiled backsplash, upper cabinets, window
+      const back = b.maxZ + 6;
+      mesh(new THREE.PlaneGeometry(S * 2, 90).rotateY(Math.PI).translate(0, 45, back), std({ map: rep(checkerTexture('#cfd8d4', '#b8c4c0'), 120, 6), roughness: 0.3 }));
+      mesh(new THREE.PlaneGeometry(S * 2, H).rotateY(Math.PI).translate(0, floorY + H / 2, back + 0.5), wallMat);
+      mesh(new THREE.BoxGeometry(w * 0.4, 110, 45).translate(cx - w * 0.33, 160, back - 24), cab, true);
+      mesh(new THREE.BoxGeometry(w * 0.32, 110, 45).translate(cx + w * 0.36, 160, back - 24), cab, true);
+      const kwin = mesh(new THREE.PlaneGeometry(130, 100), new THREE.MeshBasicMaterial({ map: windowSkyTexture(), color: new THREE.Color(1.5, 1.5, 1.5) }));
+      kwin.position.set(cx + 5, 145, back - 0.6);
+      kwin.rotation.y = Math.PI;
+      keep.push(kwin.material);
+      // fridge
+      mesh(new THREE.BoxGeometry(120, 330, 110).translate(b.minX - 90, floorY + 165, back - 60), std({ color: 0xb8bcc0, roughness: 0.25, metalness: 0.6 }), true);
+    } else if (style === 'arcade') {
+      const body = std({ color: 0x1a1426, roughness: 0.5, metalness: 0.3 });
+      mesh(new THREE.BoxGeometry(w + 14, 60, d + 14).translate(cx, -36, cz), body, true);
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        mesh(new THREE.BoxGeometry(8, -66 - floorY, 8).translate(cx + sx * (w / 2 - 6), (floorY - 66) / 2, cz + sz * (d / 2 - 6)), std({ color: 0xb8bcc4, roughness: 0.2, metalness: 1 }), true);
+      }
+      // a row of other arcade cabinets glowing in the dark
+      for (let i = 0; i < 8; i++) {
+        const side = i < 4 ? -1 : 1;
+        const z = -300 + (i % 4) * 200;
+        const x = side * 380;
+        const cab = new THREE.Group();
+        const scr = std({ map: arcadeScreenTexture(i), emissiveMap: arcadeScreenTexture(i), emissive: 0xffffff, emissiveIntensity: 0.9 });
+        const g1 = new THREE.BoxGeometry(110, 300, 100); keep.push(g1);
+        const box = new THREE.Mesh(g1, body);
+        box.position.y = floorY + 150;
+        const g2 = new THREE.PlaneGeometry(80, 100); keep.push(g2);
+        const s = new THREE.Mesh(g2, scr);
+        s.position.set(-side * 50.5, floorY + 190, 0);
+        s.rotation.y = -side * Math.PI / 2;
+        cab.add(box, s);
+        cab.position.set(x, 0, z);
+        this.group.add(cab);
+      }
+      const neon = (color, x, y, z, r) => {
+        const g = new THREE.TorusGeometry(r, 3, 8, 48); keep.push(g);
+        const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2) }); keep.push(m);
+        const t = new THREE.Mesh(g, m);
+        t.position.set(x, y, z);
+        this.group.add(t);
+      };
+      neon(0xff3ad0, -300, floorY + 450, -S + 4, 70);
+      neon(0x3ae0ff, 250, floorY + 420, -S + 4, 50);
+      neon(0xffe14a, 0, floorY + 500, -S + 4, 35);
+    }
+  }
+  dispose() { this.keep.forEach((x) => x.dispose()); }
+}
+
 // ---------- Scenery manager: picks what surrounds each arena ----------
 export class Scenery {
   constructor(scene, lowPower) {
@@ -582,15 +703,18 @@ export class Scenery {
     this.time = 0;
   }
 
-  apply(theme, arenaRadius) {
+  apply(theme, arena) {
+    const arenaRadius = arena.radius;
     const cfg = theme.scenery || { type: 'city' };
     const type = cfg.type;
-    // city (below the arena, or a distant skyline across the water)
-    const wantCity = type === 'city' || (type === 'ocean' && cfg.city);
+    // city (below the arena, around the streets, or a distant skyline across the water)
+    const wantCity = type === 'city' || type === 'street' || (type === 'ocean' && cfg.city);
     if (wantCity) {
       const opts = type === 'ocean'
         ? { baseY: (cfg.waterY ?? -4) - 1, inner: 700, outer: 2300 }
-        : { baseY: cfg.baseY ?? -520, inner: Math.max(cfg.inner || 160, arenaRadius + 30), outer: 1700, tall: cfg.tall || 0 };
+        : type === 'street'
+          ? { baseY: -0.5, inner: arenaRadius + 25, outer: 1500, tall: 1 }
+          : { baseY: cfg.baseY ?? -520, inner: Math.max(cfg.inner || 160, arenaRadius + 30), outer: 1700, tall: cfg.tall || 0 };
       const count = this.lowPower ? 800 : type === 'ocean' ? 1000 : 1500;
       const key = `${count}|${opts.baseY}|${opts.inner}|${opts.outer}|${opts.tall || 0}`;
       if (!this.city || this.city.key !== key) {
@@ -626,6 +750,29 @@ export class Scenery {
       if (this.ocean) this.ocean.mesh.visible = false;
       if (this.cranes) this.cranes.group.visible = false;
     }
+    // street-level ground around the downtown arena
+    if (type === 'street') {
+      if (!this.ground) {
+        const g = new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2);
+        this.ground = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x2c2e32, roughness: 0.85 }));
+        this.ground.position.y = -0.45;
+        this.ground.receiveShadow = true;
+        this.scene.add(this.ground);
+      }
+      this.ground.visible = true;
+    } else if (this.ground) this.ground.visible = false;
+    // giant rooms for the miniature arenas
+    if (type === 'room' || type === 'arcade') {
+      const style = type === 'arcade' ? 'arcade' : cfg.style || 'study';
+      const key = style + JSON.stringify(arena.bounds);
+      if (this.roomKey !== key) {
+        if (this.room) { this.scene.remove(this.room.group); this.room.dispose(); }
+        this.room = new Room(style, arena.bounds);
+        this.roomKey = key;
+        this.scene.add(this.room.group);
+      }
+      this.room.group.visible = true;
+    } else if (this.room) this.room.group.visible = false;
     // planet
     if (type === 'space') {
       if (!this.planet) { this.planet = new Planet(); this.scene.add(this.planet.group); }

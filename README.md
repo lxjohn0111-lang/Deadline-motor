@@ -9,18 +9,22 @@ The game loads straight into a race with no title menu. Your bike rides on autop
 ## Features
 
 - **Trail-cut combat.** Every rider leaves a solid wall of light that grows longer during a round (and longer still on big arenas). Hitting a trail eliminates you; the freshest 8 m of your own trail is harmless, so tight turns are safe.
-- **Walls never kill.** Every arena is walled. Hitting a barrier, cliff face, container or rock makes you slide along it or turn with sparks and some speed loss. Falling through an intended jump gap is rescued once per round.
+- **Walls never kill.** Every arena is walled. Hitting a barrier, building, cliff face, container, rock, mug or toaster makes you slide along it or turn with sparks and some speed loss. Pinball bumpers bounce you away with a kick. Falling through an intended jump gap is rescued once per round.
 - **Insane ramps and pads.** Mega ramps, kicker ramps, table-top humps, boost pads (speed bursts) and launch pads that fling you into the air in the direction of their arrows. Plus your own boost (W/Shift), which refills fast and recharges when you ride close to enemy trails.
 - **Easy epic moments.**
   - When a trail is right in front of you and your jump is ready, time slows down and a **JUMP!** prompt appears. Hopping it earns a **CLUTCH HOP** medal.
   - Big takeoffs get slow motion and a cinematic camera, with **BIG AIR** and **HUGE AIR** medals.
-- **Nine arenas, different worlds.**
+- **Thirteen arenas, different worlds.**
+  - Giant's Desk: toy-sized on a huge wooden desk, with ruler ramps, book towers, a laptop and keyboard to cross, pencil hurdles, a giant mug and a desk lamp, in a sunlit study.
+  - Downtown Dash: street level in a city at sunset, with skyscrapers, crosswalks, parked cars to jump, a plaza with a fountain and skate humps, and a parking-garage ramp.
+  - Kitchen Counter: toy-sized by the sink, with a wooden-spoon bridge, ramps over the water, a cutting board, plates, a cereal box, a toaster and chopsticks.
+  - Pinball Panic: a giant pinball table with bouncy bumpers, an overhead wire ramp, a plunger lane full of boost pads, jumpable flippers and "BALL SAVED".
   - Sunset Mesa: desert at golden hour.
   - Harbor Yard: container port by the sea.
   - Glacier Rift: ice shelves under an aurora, split by a rift.
   - Rooftop Rush: skyscraper roofs linked by ramps.
   - Orbital Station: low gravity next to a ringed planet.
-  - Neon Basin, Crimson Halo, Twin Decks and Golden Ziggurat: bigger reworks of the classic arenas.
+  - Neon Basin, Crimson Halo, Twin Decks and Golden Ziggurat: bigger reworks of the classic neon arenas.
 - **Easy on the eyes.** Per-arena bloom, dark floors and restrained neon.
 - **15 trail skins.** Solid, Pulse, Racing Stripes, Lightning, Datastream, Hex Shield, Chevrons, Ember, Plasma, Galaxy, Glitch, Prism, Circuit, Inferno and Aurora, with live previews in the garage. Rival bots show them off too.
 - **Six power-ups.** Boost Cell, Phase (ride through trails), EMP Pulse (shatters nearby trails), Overdrive (unlimited boost), Shield (survive one trail hit) and Long Line (double trail length).

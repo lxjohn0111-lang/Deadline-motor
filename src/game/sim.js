@@ -105,7 +105,7 @@ export class Sim {
       const w = arena.walls.collide(b);
       if (w && w.impact > 0.08 && (!b._wallT || this.time - b._wallT > 0.18)) {
         b._wallT = this.time;
-        this.events.push({ type: 'wall', bike: b, impact: w.impact, x: w.x, y: b.y, z: w.z });
+        this.events.push({ type: w.bumper ? 'bumper' : 'wall', bike: b, impact: w.impact, x: w.x, y: b.y, z: w.z });
       }
 
       const fr = PHYS.frontReach;
