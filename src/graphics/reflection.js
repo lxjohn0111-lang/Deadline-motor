@@ -3,11 +3,11 @@
 import * as THREE from 'three';
 
 export class PlanarReflection {
-  constructor(renderer) {
+  constructor(renderer, type = THREE.HalfFloatType) {
     this.renderer = renderer;
     this.enabled = true;
     this.scale = 0.5;
-    this.target = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: 0 });
+    this.target = new THREE.WebGLRenderTarget(16, 16, { type, samples: 0 });
     this.target.texture.generateMipmaps = false;
     this.camera = new THREE.PerspectiveCamera();
     this.textureMatrix = new THREE.Matrix4();

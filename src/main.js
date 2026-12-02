@@ -19,6 +19,29 @@ const setProgress = (p, tip) => {
   if (tip && bootTip) bootTip.textContent = tip;
 };
 
+// In the standalone web build, surface errors on screen instead of failing to a black page.
+const SHOW_ERRORS = import.meta.env.MODE === 'artifact' || /[?&]debug\b/.test(location.search);
+let errorBox = null;
+function reportError(err) {
+  console.error(err);
+  if (!SHOW_ERRORS) return;
+  const msg = String((err && (err.stack || err.message)) || err).split('\n').slice(0, 3).join(' · ');
+  if (!errorBox) {
+    errorBox = document.createElement('div');
+    errorBox.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99;padding:10px 12px;'
+      + 'background:rgba(60,0,8,.92);border:1px solid #ff4d5e;color:#ffd9dd;font:12px/1.4 monospace;'
+      + 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto;pointer-events:auto';
+    document.body.appendChild(errorBox);
+  }
+  if (errorBox.childElementCount < 4) {
+    const line = document.createElement('div');
+    line.textContent = 'Error: ' + msg;
+    errorBox.appendChild(line);
+  }
+}
+window.addEventListener('error', (e) => reportError(e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
+
 function showFatal(msg) {
   if (boot) {
     boot.classList.remove('hide');
@@ -53,7 +76,7 @@ async function start() {
   try {
     await game.init((p) => setProgress(0.1 + p * 0.85, p < 0.5 ? 'Building the grid' : p < 0.9 ? 'Charging light trails' : 'Ready'));
   } catch (e) {
-    console.error(e);
+    reportError(e);
     showFatal('Your browser could not start WebGL. Please enable hardware acceleration or try another browser.');
     CG.loadingStop();
     return;
@@ -63,10 +86,14 @@ async function start() {
   setProgress(1, 'Ready');
   boot.classList.add('hide');
   setTimeout(() => boot.remove(), 700);
-  canvas.focus();
+  if (window.self === window.top) canvas.focus(); // focusing inside an embed is blocked; first click focuses
 
   // Straight into gameplay - no title menu.
-  game.startMatch(game.mapId);
+  try {
+    game.startMatch(game.mapId);
+  } catch (e) {
+    reportError(e);
+  }
 
   let last = performance.now();
   const loop = (now) => {
@@ -75,11 +102,12 @@ async function start() {
     try {
       game.update(dt);
     } catch (e) {
-      console.error(e);
+      if (!loop.errors) loop.errors = 0;
+      if (loop.errors++ < 3) reportError(e);
     }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
 }
 
-start();
+start().catch(reportError);

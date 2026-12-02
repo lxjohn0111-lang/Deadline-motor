@@ -82,6 +82,11 @@ export class Renderer {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     this.r = r;
+    // Half-float (HDR) targets need a color-buffer-float extension; without it an HDR target is
+    // incomplete and everything renders black, so fall back to 8-bit targets.
+    const ext = r.extensions;
+    this.hdr = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+    this.targetType = this.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
     this.quality = QUALITY.high;
     this.width = 1; this.height = 1;
   }
@@ -100,7 +105,7 @@ export class Renderer {
       this.bloom?.dispose();
     }
     const q = this.quality;
-    const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, samples: q.msaa });
+    const rt = new THREE.WebGLRenderTarget(16, 16, { type: this.targetType, samples: q.msaa });
     this.composer = new EffectComposer(this.r, rt);
     this.renderPass = new RenderPass(null, null);
     this.composer.addPass(this.renderPass);

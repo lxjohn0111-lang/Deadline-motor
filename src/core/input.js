@@ -50,7 +50,14 @@ export class Input {
   pollGamepad() {
     this.padPressed.clear();
     this.pad = null;
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    if (this.noGamepad) return;
+    let pads = [];
+    try {
+      pads = navigator.getGamepads ? navigator.getGamepads() || [] : [];
+    } catch (_) {
+      this.noGamepad = true; // blocked by the page's permissions policy
+      return;
+    }
     let gp = null;
     if (this.gamepadIndex >= 0) gp = pads[this.gamepadIndex];
     if (!gp) for (const p of pads) if (p) { gp = p; break; }

@@ -85,7 +85,7 @@ export class Game {
     this.hemi = new THREE.HemisphereLight(0x5a6fb0, 0x22140f, 0.5);
     this.scene.add(this.hemi);
 
-    this.reflection = new PlanarReflection(this.renderer.r);
+    this.reflection = new PlanarReflection(this.renderer.r, this.renderer.targetType);
     this.zoneUniforms = {
       uZoneCenter: { value: new THREE.Vector2() }, uZoneRadius: { value: 1000 }, uZoneActive: { value: 0 },
     };
