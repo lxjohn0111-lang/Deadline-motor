@@ -40,6 +40,15 @@ function reportError(err) {
   }
 }
 window.addEventListener('error', (e) => reportError(e.error || e.message));
+// Shader compile/link failures are only logged by three.js; surface them in the standalone build.
+if (SHOW_ERRORS) {
+  const origError = console.error.bind(console);
+  console.error = (...args) => {
+    origError(...args);
+    const msg = args.map((a) => (a && a.message) || String(a)).join(' ');
+    if (/THREE|shader|WebGL/i.test(msg)) reportError(msg.slice(0, 400));
+  };
+}
 window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 function showFatal(msg) {
@@ -72,6 +81,16 @@ async function start() {
 
   const canvas = document.getElementById('game');
   const game = new Game({ canvas, uiRoot: document.getElementById('ui-root'), input, audio, progress });
+  game.onDiagnostic = reportError;
+
+  // If the browser drops the WebGL context (GPU reset / memory pressure), recover by reloading.
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    console.warn('[render] WebGL context lost');
+    setTimeout(() => { if (canvas.__lost) location.reload(); }, 2500);
+    canvas.__lost = true;
+  });
+  canvas.addEventListener('webglcontextrestored', () => { canvas.__lost = false; location.reload(); });
   window.__cutline = game; // handy for debugging in the console
 
   try {
@@ -87,6 +106,7 @@ async function start() {
   setProgress(1, 'Ready');
   // The loading screen stays up until the first race frames have really been drawn.
   const reveal = () => {
+    game.startWatchdog();
     CG.loadingStop();
     boot.classList.add('hide');
     setTimeout(() => boot.remove(), 700);

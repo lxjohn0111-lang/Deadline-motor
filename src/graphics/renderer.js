@@ -17,6 +17,21 @@ export const QUALITY = {
 };
 export const QUALITY_ORDER = ['low', 'medium', 'high', 'ultra'];
 
+// Removes NaN / Inf pixels (and clamps extreme HDR values) before bloom. A single bad pixel would
+// otherwise be smeared by the bloom blur across the whole screen and turn it black on some GPUs.
+const SanitizeShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */`varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */`
+    uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      bool bad = any(isnan(c)) || any(isinf(c)) || c.r != c.r || c.g != c.g || c.b != c.b;
+      c = bad ? vec3(0.0) : clamp(c, vec3(0.0), vec3(48.0));
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+};
+
 const FinalShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -109,6 +124,7 @@ export class Renderer {
     this.composer = new EffectComposer(this.r, rt);
     this.renderPass = new RenderPass(null, null);
     this.composer.addPass(this.renderPass);
+    this.composer.addPass(new ShaderPass(SanitizeShader));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q.bloomStrength * (this.bloomScale ?? 0.55), 0.5, 0.9);
     this.composer.addPass(this.bloom);
     this.final = new ShaderPass(FinalShader);
@@ -141,8 +157,37 @@ export class Renderer {
   }
 
   render(scene, camera) {
+    if (this.direct) {
+      // compatibility path: no post-processing at all
+      this.r.setRenderTarget(null);
+      this.r.render(scene, camera);
+      return;
+    }
     this.renderPass.scene = scene;
     this.renderPass.camera = camera;
     this.composer.render();
+  }
+
+  // Samples a 3x3 grid of the frame just drawn. True when everything is (near) black.
+  probeBlack() {
+    const gl = this.r.getContext();
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    const px = this._px || (this._px = new Uint8Array(4));
+    let max = 0;
+    for (let i = 1; i <= 3; i++) {
+      for (let j = 1; j <= 3; j++) {
+        gl.readPixels(Math.floor((w * i) / 4), Math.floor((h * j) / 4), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        max = Math.max(max, px[0], px[1], px[2]);
+      }
+    }
+    return max < 4;
+  }
+
+  gpuName() {
+    try {
+      const gl = this.r.getContext();
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    } catch (_) { return 'unknown GPU'; }
   }
 }

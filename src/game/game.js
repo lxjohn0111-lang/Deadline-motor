@@ -1214,5 +1214,40 @@ export class Game {
     sm.autoUpdate = !this.reflection.rendered;
     this.renderer.render(this.scene, this.camera);
     sm.autoUpdate = true;
+    this.blackWatchdog();
+  }
+
+  // After the reveal, check a few frames that the 3D view really shows something. If the output stays
+  // black (driver issue, unsupported render target, NaNs), step down to safer rendering paths.
+  startWatchdog() {
+    this.watch = { active: true, frames: 0, black: 0, ok: 0, stage: 0 };
+  }
+
+  blackWatchdog() {
+    const w = this.watch;
+    if (!w || !w.active || this.state === 'paused' || this.state === 'garage') return;
+    w.frames++;
+    if (w.frames % 15 !== 0) return;
+    let black = false;
+    try { black = this.renderer.probeBlack(); } catch (_) { w.active = false; return; }
+    if (black) { w.black++; w.ok = 0; } else { w.ok++; w.black = 0; }
+    if (w.ok >= 4) { w.active = false; return; }                // looks fine: stop checking
+    if (w.black < 2) return;
+    w.black = 0;
+    w.stage++;
+    if (w.stage === 1) {
+      console.warn('[render] black output detected -> compatibility graphics');
+      this.forcedQuality = true;
+      this.setQualityLevel('low');
+      this.menus?.toast('Graphics: compatibility mode');
+    } else if (w.stage === 2) {
+      console.warn('[render] still black -> direct rendering without post-processing');
+      this.reflection.enabled = false;
+      this.renderer.direct = true;
+    } else {
+      w.active = false;
+      this.onDiagnostic?.(new Error(`The 3D view stays black on this device. GPU: ${this.renderer.gpuName()}. `
+        + 'Try enabling hardware acceleration in your browser settings, or another browser.'));
+    }
   }
 }
