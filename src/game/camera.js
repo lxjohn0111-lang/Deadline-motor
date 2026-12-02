@@ -104,7 +104,7 @@ export class CameraRig {
         const target = this._tmp.set(c.x + Math.sin(a) * r, c.y + 1.5, c.z + Math.cos(a) * r);
         this.pos.lerp(target, 1 - Math.exp(-4 * dt));
         // shift the bike to the left side of the screen (UI panel is on the right)
-        const right = this._tmp2.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(-1.25);
+        const right = this._tmp2.set(Math.cos(a), 0, -Math.sin(a)).multiplyScalar(1.45);
         const lookT = right.add(new THREE.Vector3(c.x, c.y + 0.75, c.z));
         this.look.lerp(lookT, 1 - Math.exp(-5 * dt));
         this.roll = 0;

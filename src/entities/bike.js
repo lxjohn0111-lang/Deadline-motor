@@ -146,7 +146,9 @@ export class Bike {
         if (g < predicted - 0.03) {
           this.grounded = false;
         } else {
-          this.vy = clamp((g - this.y) / dt, -25, 25);
+          // Follow the ground. Steps (side-entering a ramp, small ledges) must not turn into launches,
+          // so the vertical speed is limited to what a real slope would give.
+          this.vy = clamp((g - this.y) / dt, -25, this.speed * 0.42);
           this.y = g;
         }
       }

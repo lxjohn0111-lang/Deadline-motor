@@ -36,8 +36,7 @@ export class BotBrain {
     if (this.boostTimer > 0) this.boostTimer -= dt;
     if (this.timer <= 0) {
       this.timer = this.interval * rand(0.8, 1.25);
-      if (sim.racing && b.grounded) this.think(sim);
-      else if (!b.grounded) { this.steer *= 0.5; this.brake = false; }
+      if (sim.racing) this.think(sim);
     }
     b.input.analog = true;
     b.input.steer = this.mistake > 0 ? this.mistakeSteer : this.steer;
@@ -51,7 +50,7 @@ export class BotBrain {
     const arena = sim.arena;
     const grid = sim.grid;
     let x = b.x, z = b.z, y = b.y, h = b.h;
-    const speed = brake ? Math.max(PHYS.brake, b.speed * 0.8) : Math.max(b.speed, 20);
+    const speed = brake ? Math.max(PHYS.brake, b.speed * 0.88) : Math.max(b.speed, 20);
     const turn = brake ? PHYS.turnBrake : b.boosting ? PHYS.turnBoost : PHYS.turnBase;
     const dt = 0.1;
     const steps = Math.round(horizon / dt);
@@ -66,10 +65,12 @@ export class BotBrain {
       const nz = z + Math.cos(h2) * speed * dt;
       const f0x = x + Math.sin(h) * fr, f0z = z + Math.cos(h) * fr;
       const f1x = nx + Math.sin(h2) * (fr + 1.5), f1z = nz + Math.cos(h2) * (fr + 1.5);
+      // a little extra look-ahead for edges and walls so bots commit to turns early enough
+      const ex = nx + Math.sin(h2) * (fr + 4), ez = nz + Math.cos(h2) * (fr + 4);
       const t = i * dt;
       const g = arena.groundAt(f1x, f1z, y);
-      if (g === null) { out.ttc = t; out.cause = 'void'; return out; }
-      if (arena.solidAt(f1x, f1z, y)) { out.ttc = t; out.cause = 'wall'; return out; }
+      if (g === null || arena.groundAt(ex, ez, y) === null) { out.ttc = t; out.cause = 'void'; return out; }
+      if (arena.solidAt(f1x, f1z, y) || arena.solidAt(ex, ez, y)) { out.ttc = t; out.cause = 'wall'; return out; }
       if (grid.intersect(f0x, f0z, f1x, f1z, y + 0.12, y + 1.25, b.id, 4.0, this._hit) >= 0) {
         out.ttc = t; out.cause = 'trail'; out.owner = this._hit.owner; return out;
       }
@@ -166,10 +167,13 @@ export class BotBrain {
     this.steer = best.s;
     this.brake = best.brake;
 
-    // Jump over a trail we cannot avoid
-    if (!best.survived && best.ttc < 0.55 && b.jumpCd <= 0) {
+    // Jump over a trail we cannot avoid (only if there is somewhere to land)
+    if (!best.survived && best.ttc < 0.55 && b.jumpCd <= 0 && b.grounded) {
       const straight = this.probe(sim, 0, false, 0.6, {});
-      if (straight.cause === 'trail' && Math.random() < 0.35 + this.skill * 0.6) {
+      const land = b.speed * 0.85;
+      const lx = b.x + Math.sin(b.h) * land, lz = b.z + Math.cos(b.h) * land;
+      const safe = sim.arena.groundAt(lx, lz, b.y + 2) !== null && !sim.arena.solidAt(lx, lz, b.y);
+      if (straight.cause === 'trail' && safe && Math.random() < 0.35 + this.skill * 0.6) {
         b.input.jump = true;
         this.steer = 0;
         this.brake = false;
@@ -185,10 +189,14 @@ export class BotBrain {
     }
     if (!best.survived) this.boostTimer = 0;
 
-    // Human-like mistakes for lower skill
+    // Human-like mistakes for lower skill: misjudging trails, never steering into walls or the void
     if (this.mistake <= 0 && Math.random() < (1 - this.skill) * 0.025) {
-      this.mistake = rand(0.15, 0.4);
-      this.mistakeSteer = rand(-1, 1);
+      const ms = rand(-1, 1);
+      const r = this.probe(sim, ms, false, 0.9, {});
+      if (r.cause !== 'void' && r.cause !== 'wall' && r.cause !== 'zone') {
+        this.mistake = rand(0.15, 0.35);
+        this.mistakeSteer = ms;
+      }
     }
   }
 }

@@ -846,7 +846,7 @@ export class Game {
       this.sim.racing = true;
       this.hud.announce('GO', { count: true, duration: 700 });
       this.audio.beep(true);
-      for (const b of this.bikes) b.speed = PHYS.base * 0.75;
+      for (const b of this.bikes) { b.speed = PHYS.base * 0.75; b.invuln = 1.6; }
       if (this.round === 1 && !this.progress.data.tutorialDone) this.tutorialT = 0;
     }
   }
