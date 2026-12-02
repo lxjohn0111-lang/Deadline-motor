@@ -51,6 +51,7 @@ function showFatal(msg) {
 }
 
 async function start() {
+  performance.mark('cl:start');
   setProgress(0.05, 'Connecting');
   await CG.init();
   CG.loadingStart();
@@ -74,7 +75,8 @@ async function start() {
   window.__cutline = game; // handy for debugging in the console
 
   try {
-    await game.init((p) => setProgress(0.1 + p * 0.85, p < 0.5 ? 'Building the grid' : p < 0.9 ? 'Charging light trails' : 'Ready'));
+    await game.init((p) => setProgress(0.1 + p * 0.6, p < 0.5 ? 'Building the grid' : 'Charging light trails'));
+    await game.warmup((p) => setProgress(0.7 + p * 0.28, 'Warming up engines'));
   } catch (e) {
     reportError(e);
     showFatal('Your browser could not start WebGL. Please enable hardware acceleration or try another browser.');
@@ -82,11 +84,14 @@ async function start() {
     return;
   }
 
-  CG.loadingStop();
   setProgress(1, 'Ready');
-  boot.classList.add('hide');
-  setTimeout(() => boot.remove(), 700);
-  if (window.self === window.top) canvas.focus(); // focusing inside an embed is blocked; first click focuses
+  // The loading screen stays up until the first race frames have really been drawn.
+  const reveal = () => {
+    CG.loadingStop();
+    boot.classList.add('hide');
+    setTimeout(() => boot.remove(), 700);
+    if (window.self === window.top) canvas.focus(); // focusing inside an embed is blocked; first click focuses
+  };
 
   // Straight into gameplay - no title menu.
   try {
@@ -95,10 +100,13 @@ async function start() {
     reportError(e);
   }
 
+  let frames = 0;
   let last = performance.now();
   const loop = (now) => {
     const dt = Math.max(0, (now - last) / 1000);
     last = now;
+    if (++frames <= 3) performance.mark(`cl:frame${frames}`);
+    if (frames === 2) reveal();
     try {
       game.update(dt);
     } catch (e) {

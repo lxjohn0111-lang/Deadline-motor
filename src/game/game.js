@@ -61,6 +61,7 @@ export class Game {
     if (QUALITY[forced]) this.forcedQuality = true;
     this.quality = QUALITY[this.qualityName];
     this.renderer.setQuality(this.quality);
+    performance.mark('cl:renderer');
     onProgress(0.15);
 
     this.scene = new THREE.Scene();
@@ -73,6 +74,7 @@ export class Game {
     this.scene.add(this.city.group);
     this.clouds = new Clouds();
     this.scene.add(this.clouds.mesh);
+    performance.mark('cl:environment');
     onProgress(0.3);
 
     this.moon = new THREE.DirectionalLight(0xffffff, 1);
@@ -96,6 +98,7 @@ export class Game {
     this.hud.setTouchMode(this.touch);
     this.hud.onPause = () => this.togglePause();
     this.menus = new Menus(this.uiRoot, this);
+    performance.mark('cl:fx-ui');
     onProgress(0.45);
 
     const name = await CG.getUsername();
@@ -114,12 +117,45 @@ export class Game {
     const first = this.progress.data.sel.map !== 'rotation' && this.progress.isUnlocked(mapById(this.progress.data.sel.map))
       ? this.progress.data.sel.map : 'basin';
     this.loadMap(first);
+    performance.mark('cl:map');
     onProgress(0.75);
     this.createRiders();
+    this.ridersFresh = true;
+    performance.mark('cl:riders');
     this.onResize();
-    // Warm up shaders so the first frames don't hitch.
-    try { this.renderer.r.compile(this.scene, this.camera); } catch (_) { /* optional */ }
     onProgress(1);
+  }
+
+  // Compiles every shader the game will need while the loading screen is still up, so the first
+  // visible frame is ready instantly (otherwise the first frames stall on shader compilation).
+  async warmup(onProgress = () => {}) {
+    const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    // Stage the opening shot so the warm-up renders what the player will actually see.
+    const spawns = this.mapDef.spawns;
+    this.bikes.forEach((b, i) => b.spawn(spawns[i % spawns.length], 0));
+    this.rig.mode = 'chase';
+    this.rig.snapBehind(this.player);
+    this.rig.update(0, { bike: this.player });
+    await nextFrame(); // let the loading screen paint before any heavy work
+    // Effects that start hidden (explosions, pickups, shields, zone wall) would otherwise compile mid-race.
+    const hidden = [];
+    this.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    try {
+      await this.renderer.r.compileAsync(this.scene, this.camera);
+    } catch (e) {
+      console.warn('[warmup] compileAsync failed', e);
+    }
+    onProgress(0.6);
+    // Draw once with everything visible (post-processing, shadow and reflection passes compile here),
+    // then once more in the real state.
+    this.renderFrame(0);
+    onProgress(0.8);
+    await nextFrame();
+    for (const o of hidden) o.visible = false;
+    this.renderFrame(0);
+    performance.mark('cl:warmup');
+    onProgress(1);
+    await nextFrame();
   }
 
   _buildZoneWall() {
@@ -273,8 +309,10 @@ export class Game {
   startMatch(mapId) {
     this.menus.close();
     CG.clearBanners();
-    if (mapId !== this.mapId || this.qualityDirty) this.loadMap(mapId);
-    this.createRiders();
+    const reload = mapId !== this.mapId || this.qualityDirty;
+    if (reload) this.loadMap(mapId);
+    if (reload || !this.ridersFresh) this.createRiders(); // riders built during boot are reused
+    this.ridersFresh = false;
     this.qualityDirty = false;
     this.round = 0;
     this.matchStats = { firstBlood: false };
