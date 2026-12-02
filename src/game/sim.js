@@ -1,17 +1,19 @@
-// Deterministic-ish round simulation: physics, trail collisions, zone, pickups. Emits events.
+// Round simulation: physics, trail collisions, walls, pads, zone, pickups. Emits events.
+// Walls never kill (riders slide/bounce off them); light trails do. A fall through a jump gap is
+// rescued once per round.
 import { TrailGrid } from './trailGrid.js';
 import { PHYS } from '../entities/bike.js';
 import { POWERUPS } from './catalog.js';
 
 export const ZONE = {
-  start: 42,        // seconds after GO when the collapse begins
-  shrink: 28,       // seconds to reach the minimum radius
-  minR: 16,
-  finalStart: 95,   // after this, the zone closes completely
+  start: 50,        // seconds after GO when the collapse begins
+  shrink: 32,       // seconds to reach the minimum radius
+  minR: 18,
+  finalStart: 105,  // after this, the zone closes completely
   finalShrink: 12,
 };
 
-const EMP_RADIUS = 24;
+const EMP_RADIUS = 26;
 
 export class Sim {
   constructor(arena, bikes, pickups) {
@@ -25,7 +27,7 @@ export class Sim {
     this.zone = { active: false, cx: 0, cz: 0, r: arena.zoneStart, warned: false };
     this._hit = { t: 0, u: 0, owner: -1, x: 0, z: 0, base: 0 };
     this._near = { x: 0, z: 0, owner: -1, base: 0, seg: -1 };
-    this.trailBase = 70;
+    this.trailBase = arena.trail.start;
   }
 
   resetRound() {
@@ -38,7 +40,10 @@ export class Sim {
     this.grid.rebuild([]);
   }
 
-  baseTrailLength() { return Math.min(240, 70 + this.time * 3.0); }
+  baseTrailLength() {
+    const t = this.arena.trail;
+    return Math.min(t.max, t.start + this.time * t.grow);
+  }
 
   zoneRadiusAt(t) {
     const z = ZONE;
@@ -60,21 +65,19 @@ export class Sim {
     const racing = this.racing;
     if (racing) this.time += dt;
 
-    // Zone
     if (racing) {
       if (!this.zone.warned && this.time > ZONE.start - 5) { this.zone.warned = true; this.events.push({ type: 'zoneWarn' }); }
       if (!this.zone.active && this.time >= ZONE.start) { this.zone.active = true; this.events.push({ type: 'zoneStart' }); }
       this.zone.r = this.zoneRadiusAt(this.time);
     }
 
-    // AI brains decide inputs
     for (const b of this.bikes) if (b.alive && b.brain) b.brain.update(dt, this);
 
-    // Integrate motion
     for (const b of this.bikes) {
       if (!b.alive) continue;
       b.integrate(dt, arena, racing);
       if (b.jumped) this.events.push({ type: 'jump', bike: b });
+      if (b.leftGround && b.takeoffVy > 4.5) this.events.push({ type: 'launch', bike: b, vy: b.takeoffVy, source: 'ramp' });
       if (b.landed > 3) this.events.push({ type: 'land', bike: b, impact: b.landed });
       if (b.boostStarted) this.events.push({ type: 'boost', bike: b });
     }
@@ -87,7 +90,8 @@ export class Sim {
       if (!b.alive) continue;
       const ex = b.x - Math.sin(b.h) * PHYS.rearReach;
       const ez = b.z - Math.cos(b.h) * PHYS.rearReach;
-      b.trail.emit(ex, b.y, ez);
+      b.trail.emit(ex, b.y, ez, b.trailGap);
+      b.trailGap = false;
       b.trail.trim(b.trailMaxLen(base));
     }
     this.grid.rebuild(this.bikes.map((b) => b.trail));
@@ -96,31 +100,59 @@ export class Sim {
     const near = this._near;
     for (const b of this.bikes) {
       if (!b.alive) continue;
+
+      // Walls: slide / bounce, never lethal
+      const w = arena.walls.collide(b);
+      if (w && w.impact > 0.08 && (!b._wallT || this.time - b._wallT > 0.18)) {
+        b._wallT = this.time;
+        this.events.push({ type: 'wall', bike: b, impact: w.impact, x: w.x, y: b.y, z: w.z });
+      }
+
       const fr = PHYS.frontReach;
       const fx0 = b.px + Math.sin(b.ph) * fr, fz0 = b.pz + Math.cos(b.ph) * fr;
       const fx1 = b.x + Math.sin(b.h) * fr, fz1 = b.z + Math.cos(b.h) * fr;
       const yLo = b.y + 0.12, yHi = b.y + 1.25;
 
-      // Fell into the void
-      if (b.y < -45) { this.kill(b, 'fall', -1); continue; }
+      // Fell through a gap: one rescue per round, then it counts
+      if (b.y < arena.lowest - 22) {
+        if (b.recoveries > 0 && b.lastSafe) { this.recover(b); continue; }
+        this.kill(b, 'fall', -1);
+        continue;
+      }
+      // remember a safe place to come back to
+      if (b.grounded) {
+        b.safeTimer -= dt;
+        if (b.safeTimer <= 0) {
+          b.safeTimer = 0.4;
+          const ax = b.x + Math.sin(b.h) * 8, az = b.z + Math.cos(b.h) * 8;
+          if (arena.groundAt(ax, az, b.y) !== null) b.lastSafe = { x: b.x, y: b.y, z: b.z, h: b.h };
+        }
+      }
 
-      // Solid walls / pylons
-      const solid = arena.solidAt(fx1, fz1, b.y) || arena.solidAt(b.x, b.z, b.y);
-      if (solid && b.invuln <= 0) {
-        if (b.shield > 0) {
-          b.shield = 0; b.invuln = 0.8;
-          b.x = b.px; b.z = b.pz; b.y = b.py;
-          b.h += Math.PI * 0.62 * (b.steerSm >= 0 ? -1 : 1);
-          b.speed *= 0.5;
-          this.events.push({ type: 'shieldBreak', bike: b, x: fx1, y: b.y, z: fz1 });
-        } else {
-          this.kill(b, solid, -1, fx1, fz1);
-          continue;
+      // Boost strips & launch pads
+      if (b.grounded && b.padCd <= 0) {
+        const p = arena.padAt(b.x, b.z, b.y);
+        if (p) {
+          b.padCd = 0.6;
+          if (p.type === 'boost') {
+            b.padBoost = 1.6;
+            b.boost = Math.min(1, b.boost + 0.25);
+            this.events.push({ type: 'pad', bike: b, kind: 'boost', x: b.x, y: b.y, z: b.z });
+          } else {
+            b.vy = PHYS.jumpPadV;
+            b.h = p.rot; // launch pads fling you the way their arrows point
+            b.steerSm = 0;
+            b.grounded = false;
+            b.airTime = 0;
+            b.speed = Math.max(b.speed, 32);
+            b.takeoffVy = b.vy;
+            this.events.push({ type: 'launch', bike: b, vy: b.vy, source: 'pad' });
+          }
         }
       }
 
       // Trail collision (swept front)
-      const seg = this.grid.intersect(fx0, fz0, fx1, fz1, yLo, yHi, b.id, 4.0, hit);
+      const seg = this.grid.intersect(fx0, fz0, fx1, fz1, yLo, yHi, b.id, 8.0, hit);
       if (seg >= 0 && b.invuln <= 0) {
         if (b.phase > 0) {
           if (!b._phaseMsg || this.time - b._phaseMsg > 0.4) { b._phaseMsg = this.time; this.events.push({ type: 'phaseThrough', bike: b }); }
@@ -161,7 +193,6 @@ export class Sim {
         if (d < 1.6) this.events.push({ type: 'grind', bike: b, x: near.x, y: near.base, z: near.z });
       } else if (d > 3.4) b.nearFlag = false;
 
-      // Pickups
       const got = this.pickups.tryCollect(b);
       if (got) this.applyPickup(b, got);
     }
@@ -191,6 +222,20 @@ export class Sim {
         }
       }
     }
+  }
+
+  // Put a fallen rider back on the arena, ghosted for a moment.
+  recover(b) {
+    const s = b.lastSafe;
+    b.recoveries--;
+    const fromX = b.x, fromZ = b.z;
+    b.x = b.px = s.x; b.z = b.pz = s.z; b.y = b.py = s.y;
+    b.h = b.ph = Math.atan2(this.zone.cx - s.x, this.zone.cz - s.z);
+    b.vy = 0; b.grounded = true; b.speed = 24; b.airTime = 0;
+    b.phase = Math.max(b.phase, 2.2);
+    b.invuln = 0.5;
+    b.trailGap = true;
+    this.events.push({ type: 'recover', bike: b, fromX, fromZ, x: b.x, y: b.y, z: b.z });
   }
 
   applyPickup(b, got) {
@@ -223,8 +268,8 @@ export class Sim {
 
   kill(b, cause, killer, hx, hz) {
     if (!b.alive) return;
-    // Pressure credit: forcing someone off the edge / into a wall / the zone.
-    if ((cause === 'fall' || cause === 'wall' || cause === 'pylon' || cause === 'zone' || cause === 'self') && killer < 0) {
+    // Pressure credit: forcing someone off the edge / into the zone / into their own trail.
+    if ((cause === 'fall' || cause === 'zone' || cause === 'self') && killer < 0) {
       if (b.lastThreat >= 0 && b.lastThreat !== b.id && this.time - b.lastThreatTime < 2.2) killer = b.lastThreat;
     }
     b.alive = false;

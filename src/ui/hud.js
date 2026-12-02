@@ -293,6 +293,22 @@ export class HUD {
     }
     g.fillStyle = 'rgba(255,255,255,0.5)';
     for (const o of arena.obstacles) g.fillRect((o.x - o.w / 2) * s, (o.z - o.d / 2) * s, o.w * s, o.d * s);
+    // walls (barriers bright, low walls amber)
+    for (const w of arena.walls.segs) {
+      if (w.kind === 'cliff' || w.kind === 'obstacle') continue;
+      g.strokeStyle = w.kind === 'low' ? 'rgba(255,190,90,0.85)' : 'rgba(230,240,255,0.75)';
+      g.lineWidth = w.kind === 'low' ? 3 : 2.5;
+      g.beginPath();
+      g.moveTo(w.ax * s, w.az * s);
+      g.lineTo(w.bx * s, w.bz * s);
+      g.stroke();
+    }
+    for (const p of arena.pads) {
+      g.fillStyle = p.type === 'jump' ? 'rgba(255,150,40,0.9)' : 'rgba(40,255,200,0.85)';
+      g.beginPath();
+      g.arc(p.x * s, p.z * s, 4, 0, Math.PI * 2);
+      g.fill();
+    }
     this.mapCanvas = c;
   }
 

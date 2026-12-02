@@ -14,14 +14,14 @@ const defaults = () => ({
   winStreak: 0,
   stats: { matches: 0, wins: 0, kills: 0, deaths: 0, roundsWon: 0, nearMisses: 0, hops: 0, powerups: 0, bestStreak: 0, playTime: 0 },
   sel: { paint: 'solar', body: 'striker', trail: 'solid', map: 'rotation' },
-  settings: { master: 0.8, music: 0.55, sfx: 0.9, quality: 'auto', shake: true, fps: false, difficulty: 'adaptive', bots: 3, camera: 'chase' },
+  settings: { master: 0.8, music: 0.55, sfx: 0.9, quality: 'auto', shake: true, fps: false, difficulty: 'adaptive', bots: 4, camera: 'chase' },
   daily: { date: '', list: [] },
   tutorialDone: false,
   skill: 0.5, // adaptive difficulty estimate
   seen: [],
 });
 
-export const xpForLevel = (level) => 450 + (level - 1) * 140;
+export const xpForLevel = (level) => 350 + (level - 1) * 110;
 
 const today = () => {
   const d = new Date();

@@ -1,7 +1,7 @@
 // Game orchestrator: world setup, match & round flow, scoring, events -> FX/audio/HUD, menus, SDK hooks.
 import * as THREE from 'three';
 import { Renderer, QUALITY, QUALITY_ORDER } from '../graphics/renderer.js';
-import { Sky, City, Clouds, buildEnvironment } from '../graphics/environment.js';
+import { Sky, Scenery, buildEnvironment } from '../graphics/environment.js';
 import { PlanarReflection } from '../graphics/reflection.js';
 import { FX } from '../graphics/fx.js';
 import { Arena } from '../world/arena.js';
@@ -70,10 +70,7 @@ export class Game {
 
     this.sky = new Sky();
     this.scene.add(this.sky.mesh);
-    this.city = new City(this.touch ? 900 : 1500);
-    this.scene.add(this.city.group);
-    this.clouds = new Clouds();
-    this.scene.add(this.clouds.mesh);
+    this.scenery = new Scenery(this.scene, this.touch);
     performance.mark('cl:environment');
     onProgress(0.3);
 
@@ -115,7 +112,7 @@ export class Game {
 
     // First match starts immediately: straight into gameplay.
     const first = this.progress.data.sel.map !== 'rotation' && this.progress.isUnlocked(mapById(this.progress.data.sel.map))
-      ? this.progress.data.sel.map : 'basin';
+      ? this.progress.data.sel.map : 'mesa';
     this.loadMap(first);
     performance.mark('cl:map');
     onProgress(0.75);
@@ -236,8 +233,8 @@ export class Game {
 
     // Theme: sky, fog, lights, environment
     this.sky.applyTheme(theme);
-    this.city.applyTheme(theme);
-    this.clouds.applyTheme(theme);
+    this.scenery.apply(theme, this.arena.radius);
+    this.renderer.setBloom(theme.post?.bloom ?? 0.5);
     this.scene.fog = new THREE.FogExp2(theme.fog.color, theme.fog.density);
     this.scene.background = new THREE.Color(theme.fog.color);
     if (this.envMap) this.envMap.dispose();
@@ -281,7 +278,7 @@ export class Game {
     for (let i = 0; i < nBots; i++) {
       const bike = new Bike({
         id: i + 1, name: names[i], paint: paintById(paints[i % paints.length]), style: pick(BODIES).id,
-        trailStyle: Math.random() < 0.6 ? 0 : pick(TRAILS).style, isPlayer: false, scene: this.scene, quality: q,
+        trailStyle: Math.random() < 0.3 ? 0 : pick(TRAILS).style, isPlayer: false, scene: this.scene, quality: q,
       });
       this.bikes.push(bike);
     }
@@ -292,11 +289,11 @@ export class Game {
 
   botSkill() {
     const s = this.progress.data.settings.difficulty;
-    if (s === 'easy') return 0.32;
-    if (s === 'normal') return 0.6;
-    if (s === 'hard') return 0.88;
+    if (s === 'easy') return 0.22;
+    if (s === 'normal') return 0.45;
+    if (s === 'hard') return 0.78;
     const lvl = this.progress.data.level;
-    return clamp(0.32 + this.progress.data.skill * 0.45 + Math.min(lvl, 20) * 0.006, 0.28, 0.92);
+    return clamp(0.22 + this.progress.data.skill * 0.4 + Math.min(lvl, 20) * 0.005, 0.2, 0.8);
   }
 
   setBikeVisible(b, v) {
@@ -615,6 +612,12 @@ export class Game {
             this.hud.popup('TRAIL HOP', `+${XP_RULES.hop}`);
             this.audio.hop();
             this.trackChallenge('hops');
+            if (this.clutchUntil && this.time < this.clutchUntil) {
+              this.clutchUntil = 0;
+              this.medal('⚡', 'CLUTCH HOP', 'Jumped a trail at the last second');
+              this.slowmo = Math.max(this.slowmo, 0.4);
+              this.slowmoScale = 0.35;
+            }
           }
           break;
         case 'jump':
@@ -623,7 +626,51 @@ export class Game {
           break;
         case 'land':
           if (this.isNearCamera(e.bike.x, e.bike.z, 70)) this.fx.landingDust(e.bike.x, e.bike.y, e.bike.z, e.bike.color, e.impact);
-          if (e.bike === P) { this.audio.land(e.impact); this.rig.addTrauma(Math.min(0.35, e.impact * 0.02)); }
+          if (e.bike === P) {
+            this.audio.land(e.impact);
+            this.rig.addTrauma(Math.min(0.35, e.impact * 0.02));
+            const air = this.time - (this.airStartT ?? this.time);
+            if (!menu && this.playerControl && this.airStartT !== null && this.airStartT !== undefined) {
+              if (air > 1.9) { this.medal('✈', 'HUGE AIR', `${air.toFixed(1)}s in the air`); this.trackChallenge('hops'); }
+              else if (air > 1.05) this.medal('⤴', 'BIG AIR', `${air.toFixed(1)}s in the air`);
+            }
+            this.airStartT = null;
+          }
+          break;
+        case 'launch':
+          if (e.bike === P) {
+            this.audio.jump();
+            if (e.source === 'pad') this.audio.boost();
+            this.airStartT = this.time;
+            // epic moment: brief slow motion right after a big takeoff
+            if (e.vy > 7.5 && !menu && this.playerControl && this.slowmo <= 0) { this.slowmo = 0.75; this.slowmoScale = 0.42; }
+            this.rig.addTrauma(0.15);
+          }
+          if (this.isNearCamera(e.bike.x, e.bike.z, 70)) {
+            this.fx.sparkBurst(e.bike.x, e.bike.y + 0.1, e.bike.z, e.bike.color, 24, 7);
+            if (e.source === 'pad') this.fx.ring(e.bike.x, e.bike.y + 0.08, e.bike.z, new THREE.Color(1, 0.6, 0.2), 0.5, 1, 8);
+          }
+          break;
+        case 'pad':
+          if (e.bike === P) { this.audio.boost(); this.rig.addTrauma(0.1); if (!menu) this.hud.popup('BOOST PAD', '»'); }
+          if (this.isNearCamera(e.x, e.z, 60)) this.fx.ring(e.x, e.y + 0.08, e.z, new THREE.Color(0.2, 1, 0.8), 0.4, 1, 6);
+          break;
+        case 'wall':
+          if (this.isNearCamera(e.x, e.z, 70)) {
+            this.fx.sparkBurst(e.x, e.y + 0.6, e.z, new THREE.Color(1, 0.75, 0.4), 10 + e.impact * 30, 6 + e.impact * 8);
+            this.audio.bump(e.x, e.z);
+          }
+          if (e.bike === P) this.rig.addTrauma(0.12 + e.impact * 0.3);
+          break;
+        case 'recover':
+          this.fx.flash(e.x, e.y + 1, e.z, 10, 0.4, e.bike.color);
+          this.fx.ring(e.x, e.y + 0.1, e.z, e.bike.color, 0.6, 1, 9);
+          if (e.bike === P && !menu) {
+            this.hud.announce('RESCUED', { sub: 'NEXT FALL COUNTS · STAY ON THE GRID', duration: 1600 });
+            this.audio.shieldBreak();
+            this.rig.snapBehind(P);
+            this.airStartT = null;
+          }
           break;
         case 'boost':
           if (e.bike === P) this.audio.boost();
@@ -810,7 +857,8 @@ export class Game {
 
     // slow motion
     if (this.slowmo > 0) this.slowmo = Math.max(0, this.slowmo - dt);
-    const targetScale = this.slowmo > 0 ? 0.28 : 1;
+    const targetScale = this.slowmo > 0 ? (this.slowmoScale || 0.28) : 1;
+    if (this.slowmo <= 0) this.slowmoScale = 0.28;
     this.timeScale = damp(this.timeScale, targetScale, this.slowmo > 0 ? 14 : 3, dt);
     let sdt = dt * this.timeScale;
     if (this.fastForward && !this.player.alive && this.state === 'racing') sdt *= 3;
@@ -906,8 +954,20 @@ export class Game {
       // danger look-ahead for the vignette
       const fx = Math.sin(P.h), fz = Math.cos(P.h);
       const x0 = P.x + fx * 1.2, z0 = P.z + fz * 1.2;
-      const hit = this.sim.grid.intersect(x0, z0, x0 + fx * 16, z0 + fz * 16, P.y + 0.12, P.y + 1.25, P.id, 4, this._dh || (this._dh = {}));
+      const hit = this.sim.grid.intersect(x0, z0, x0 + fx * 16, z0 + fz * 16, P.y + 0.12, P.y + 1.25, P.id, 8, this._dh || (this._dh = {}));
       let dd = hit >= 0 ? this._dh.t * 16 : 99;
+      // Clutch moment: a trail is right ahead and the jump is ready -> slow time, prompt the hop.
+      const trailAhead = hit >= 0 ? this._dh.t * 16 : 99;
+      if (this.playerControl && P.grounded && P.jumpCd <= 0 && P.phase <= 0 && P.shield <= 0 && P.invuln <= 0
+        && trailAhead > 2.2 && trailAhead < Math.max(7, P.speed * 0.36)
+        && this.slowmo <= 0 && this.time - (this.lastClutch || -9) > 3.5) {
+        this.lastClutch = this.time;
+        this.clutchUntil = this.time + 1.6;
+        this.slowmo = 0.6;
+        this.slowmoScale = 0.22;
+        this.hud.announce(this.touch ? 'JUMP!' : 'JUMP! · SPACE', { count: true, duration: 650 });
+        this.audio.beep(true);
+      }
       for (const k of [7, 12, 16]) {
         if (this.arena.groundAt(P.x + fx * k, P.z + fz * k, P.y) === null) { dd = Math.min(dd, k + 4); break; }
       }
@@ -1065,8 +1125,7 @@ export class Game {
     this.pickups.update(sdt, time, this.sim.racing && this.state !== 'garage');
     this.arena.update(time);
     this.sky.update(sdt, this.camera);
-    this.city.update(sdt);
-    this.clouds.update(sdt);
+    this.scenery.update(sdt);
 
     // zone
     const z = this.sim.zone;

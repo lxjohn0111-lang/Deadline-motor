@@ -15,8 +15,10 @@ export const PHYS = {
   gravity: 26,
   jumpV: 10.5,
   jumpCooldown: 1.6,
-  boostDrain: 0.32,
-  boostRegen: 0.065,
+  boostDrain: 0.26,
+  boostRegen: 0.1,
+  padSpeed: 55,
+  jumpPadV: 16.5,
   frontReach: 1.2,
   rearReach: 0.95,
 };
@@ -53,6 +55,8 @@ export class Bike {
     this.pitch = 0;
     this.airTime = 0;
     this.phase = 0; this.overdrive = 0; this.shield = 0; this.longline = 0; this.stun = 0; this.invuln = 0;
+    this.padBoost = 0; this.padCd = 0; this.recoveries = 1; this.lastSafe = null; this.safeTimer = 0;
+    this.leftGround = false; this.takeoffVy = 0; this.trailGap = false;
     this.nearFlag = false; this.lastNear = -10; this.nearDist = Infinity;
     this.lastThreat = -1; this.lastThreatTime = -10;
     this.round = { kills: 0, multiTimer: 0, multi: 0, spawnTime: 0, killedBy: -1 };
@@ -104,6 +108,9 @@ export class Bike {
     this.longline = Math.max(0, this.longline - dt);
     this.stun = Math.max(0, this.stun - dt);
     this.invuln = Math.max(0, this.invuln - dt);
+    this.padBoost = Math.max(0, this.padBoost - dt);
+    this.padCd = Math.max(0, this.padCd - dt);
+    const G = PHYS.gravity * (arena.gravity || 1);
     this.jumpCd = Math.max(0, this.jumpCd - dt);
 
     if (!racing) {
@@ -121,8 +128,9 @@ export class Bike {
     let target = PHYS.base;
     if (inp.brake) target = PHYS.brake;
     else if (boosting) target = this.overdrive > 0 ? PHYS.overdrive : PHYS.boost;
+    if (this.padBoost > 0) target = Math.max(target, PHYS.padSpeed);
     if (this.stun > 0) target *= 0.55;
-    const rate = target > this.speed ? (boosting ? 3.6 : 1.6) : 2.2;
+    const rate = target > this.speed ? (this.padBoost > 0 ? 6 : boosting ? 3.6 : 1.6) : 2.2;
     this.speed = damp(this.speed, target, rate, dt);
     if (boosting && this.overdrive <= 0) this.boost = Math.max(0, this.boost - PHYS.boostDrain * dt);
     else if (!boosting) this.boost = Math.min(1, this.boost + PHYS.boostRegen * dt);
@@ -137,12 +145,13 @@ export class Bike {
     // Vertical: follow ground, launch off lips, ballistic flight, landing.
     this.landed = 0;
     this.jumped = false;
+    this.leftGround = false;
     if (this.grounded) {
       const g = arena.groundAt(this.x, this.z, this.y);
       if (g === null) {
         this.grounded = false;
       } else {
-        const predicted = this.y + this.vy * dt - 0.5 * PHYS.gravity * dt * dt;
+        const predicted = this.y + this.vy * dt - 0.5 * G * dt * dt;
         if (g < predicted - 0.03) {
           this.grounded = false;
         } else {
@@ -158,11 +167,15 @@ export class Bike {
         this.jumpCd = PHYS.jumpCooldown;
         this.jumped = true;
       }
-      if (!this.grounded) this.airTime = 0;
+      if (!this.grounded) {
+        this.airTime = 0;
+        this.takeoffVy = this.vy;
+        if (!this.jumped) this.leftGround = true; // rode off a lip / ramp / ledge
+      }
     }
     if (!this.grounded) {
       this.airTime += dt;
-      this.vy -= PHYS.gravity * dt;
+      this.vy -= G * dt;
       this.y += this.vy * dt;
       const g = arena.groundAt(this.x, this.z, Math.max(this.py, this.y) + 0.05);
       if (g !== null && this.y <= g && this.vy <= 0) {

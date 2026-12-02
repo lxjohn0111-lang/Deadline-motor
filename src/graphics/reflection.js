@@ -122,6 +122,7 @@ export function makeFloorMaterial(theme, marks, detail, reflection, zoneUniforms
     uBase2: { value: new THREE.Color(f.base2) },
     uPaint: { value: new THREE.Color(f.paint) },
     uNeon: { value: new THREE.Color(f.neon) },
+    uNeonI: { value: f.neonI ?? 1 },
     uTile: { value: 1 / f.tile },
     uWet: { value: f.wet },
     uMarkMode: { value: marks.mode },
@@ -154,7 +155,7 @@ export function makeFloorMaterial(theme, marks, detail, reflection, zoneUniforms
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vWPos;
-        uniform sampler2D tDetail; uniform vec3 uBase2; uniform vec3 uPaint; uniform vec3 uNeon;
+        uniform sampler2D tDetail; uniform vec3 uBase2; uniform vec3 uPaint; uniform vec3 uNeon; uniform float uNeonI;
         uniform float uTile; uniform float uWet; uniform int uMarkMode; uniform vec2 uHalf; uniform float uInner;
         uniform vec2 uCenters; uniform float uTime;
         uniform vec2 uZoneCenter; uniform float uZoneRadius; uniform float uZoneActive;
@@ -229,7 +230,7 @@ export function makeFloorMaterial(theme, marks, detail, reflection, zoneUniforms
         vec3 baseCol = mix(uBase2, diffuseColor.rgb, clamp(det.r * 1.25 + (det2.r - 0.5) * 0.6, 0.0, 1.0));
         baseCol *= 1.0 - seam * 0.45;
         float paintWear = smoothstep(0.25, 0.6, det.r + det2.b * 0.3);
-        diffuseColor.rgb = mix(baseCol, uPaint * 0.85, mk.x * paintWear);
+        diffuseColor.rgb = mix(baseCol, uPaint * 0.7, mk.x * paintWear * 0.85);
         float wetMask = clamp(det2.g * 1.2 + det.g * 0.5, 0.0, 1.0) * uWet;
         diffuseColor.rgb *= 1.0 - wetMask * 0.35;
       `)
@@ -237,7 +238,7 @@ export function makeFloorMaterial(theme, marks, detail, reflection, zoneUniforms
         roughnessFactor = clamp(roughnessFactor + (det.r - 0.5) * 0.25 + mk.x * 0.25 - wetMask * 0.3, 0.04, 1.0);
       `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uNeon * mk.y * 2.2;
+        totalEmissiveRadiance += uNeon * mk.y * 2.2 * uNeonI;
         float zd = length(vWPos.xz - uZoneCenter) - uZoneRadius;
         if (uZoneActive > 0.5) {
           float outside = smoothstep(-0.5, 0.5, zd);

@@ -70,8 +70,8 @@ export class BotBrain {
       const t = i * dt;
       const g = arena.groundAt(f1x, f1z, y);
       if (g === null || arena.groundAt(ex, ez, y) === null) { out.ttc = t; out.cause = 'void'; return out; }
-      if (arena.solidAt(f1x, f1z, y) || arena.solidAt(ex, ez, y)) { out.ttc = t; out.cause = 'wall'; return out; }
-      if (grid.intersect(f0x, f0z, f1x, f1z, y + 0.12, y + 1.25, b.id, 4.0, this._hit) >= 0) {
+      if (arena.walls.intersect(f0x, f0z, ex, ez, y + 0.25, y + 1.2)) { out.ttc = t; out.cause = 'wall'; return out; }
+      if (grid.intersect(f0x, f0z, f1x, f1z, y + 0.12, y + 1.25, b.id, 8.0, this._hit) >= 0) {
         out.ttc = t; out.cause = 'trail'; out.owner = this._hit.owner; return out;
       }
       if (zoneSoon) {
@@ -94,8 +94,8 @@ export class BotBrain {
       const x0 = x + fx * (d - step), z0 = z + fz * (d - step);
       const x1 = x + fx * d, z1 = z + fz * d;
       const g = arena.groundAt(x1, z1, y);
-      if (g === null || arena.solidAt(x1, z1, y)) return d - step;
-      if (sim.grid.intersect(x0, z0, x1, z1, y + 0.12, y + 1.25, this.bike.id, 4.0, null) >= 0) return d - step;
+      if (g === null || arena.walls.intersect(x0, z0, x1, z1, y + 0.25, y + 1.2)) return d - step;
+      if (sim.grid.intersect(x0, z0, x1, z1, y + 0.12, y + 1.25, this.bike.id, 8.0, null) >= 0) return d - step;
       y = g;
     }
     return maxD;
@@ -108,7 +108,7 @@ export class BotBrain {
       if (o === b || !o.alive) continue;
       let d = Math.hypot(o.x - b.x, o.z - b.z);
       if (Math.abs(o.y - b.y) > 3) d += 40;
-      if (o.isPlayer) d *= 0.85;
+      if (o.isPlayer) d *= 1.25; // pick on the player a bit less
       if (d < bestScore) { bestScore = d; best = o; }
     }
     return bestScore < 90 ? best : null;
@@ -128,7 +128,7 @@ export class BotBrain {
       const dx = px - b.x, dz = pz - b.z;
       const l = Math.hypot(dx, dz) || 1;
       desX = dx / l; desZ = dz / l;
-      aggr = this.aggression * clamp(1.4 - dist / 70, 0, 1);
+      aggr = this.aggression * (0.4 + this.skill * 0.6) * clamp(1.4 - dist / 70, 0, 1);
     }
     // nearest pickup
     let pkX = 0, pkZ = 0, pkW = 0;
@@ -150,6 +150,7 @@ export class BotBrain {
     for (const c of CANDIDATES) {
       const r = this.probe(sim, c.s, c.brake, horizon, out);
       let s = (r.ttc / horizon) * 4;
+      if (r.cause === 'wall') s += 1.2; // walls only slow you down: much better than a trail or the void
       const survived = r.ttc >= horizon - 1e-6;
       if (survived) {
         const ex = Math.sin(r.h), ez = Math.cos(r.h);
@@ -172,7 +173,7 @@ export class BotBrain {
       const straight = this.probe(sim, 0, false, 0.6, {});
       const land = b.speed * 0.85;
       const lx = b.x + Math.sin(b.h) * land, lz = b.z + Math.cos(b.h) * land;
-      const safe = sim.arena.groundAt(lx, lz, b.y + 2) !== null && !sim.arena.solidAt(lx, lz, b.y);
+      const safe = sim.arena.groundAt(lx, lz, b.y + 2) !== null && !sim.arena.walls.intersect(b.x, b.z, lx, lz, b.y + 1.4, b.y + 2.4);
       if (straight.cause === 'trail' && safe && Math.random() < 0.35 + this.skill * 0.6) {
         b.input.jump = true;
         this.steer = 0;

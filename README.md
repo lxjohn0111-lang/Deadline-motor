@@ -8,29 +8,28 @@ The game loads straight into a race with no title menu. Your bike rides on autop
 
 ## Features
 
-- **Trail-cut combat.** Trails are solid walls whose length grows as a round goes on. Hitting any trail, including your own, eliminates you. You get credit for riders you force off the edge or into walls.
-- **Jumps and ramps.** Press Space to hop over trails. Table-top kickers and deck ramps launch you into the air.
-- **Six power-ups.**
-  - Boost Cell: refills boost.
-  - Phase: ride through trails.
-  - EMP Pulse: shatters nearby trails and stuns riders.
-  - Overdrive: unlimited boost.
-  - Shield: survives one crash.
-  - Long Line: doubles your trail length.
-- **Trail surfing.** Riding close to enemy trails recharges boost and scores near-miss points.
-- **Arena collapse.** After 42 seconds a red energy wall closes in, forcing a showdown.
-- **Seven arenas.** Neon Basin, Crimson Halo, Twin Decks (a two-level arena with an under-deck tunnel), Skyway Cross, Pylon Grid, Golden Ziggurat and Dual Core.
-- **Bot rivals.** They look ahead along possible paths, actively try to cut you off, chase power-ups, and make human-like mistakes. Difficulty can be easy, normal or hard, or adaptive.
-- **Progression.**
-  - XP, levels and rank titles.
-  - 11 paints, 4 bike bodies, 5 trail styles and arenas to unlock.
-  - Three daily challenges, win-streak bonus XP and a medal system (First Cut, Double/Triple Cut, Air Cut, Payback, Forced Out, Thread the Needle and more).
-- **Graphics.**
-  - HDR rendering with ACES tone mapping, bloom, real-time planar reflections on wet floors, PBR clear-coat bikes and moonlit shadows.
-  - A procedural night sky with moon and aurora, and a city below with moving traffic.
-  - Speed blur, chromatic aberration, explosions with flying wheels and debris, sparks and a slow-motion kill-cam.
-- **Audio.** Everything is synthesized at runtime: engine sounds, effects and an adaptive synthwave soundtrack that intensifies during the collapse.
-- **Platforms.** Keyboard, gamepad and touch controls. Quality automatically drops a step if the frame rate falls below about 42 fps.
+- **Trail-cut combat.** Every rider leaves a solid wall of light that grows longer during a round (and longer still on big arenas). Hitting a trail eliminates you; the freshest 8 m of your own trail is harmless, so tight turns are safe.
+- **Walls never kill.** Every arena is walled. Hitting a barrier, cliff face, container or rock makes you slide along it or turn with sparks and some speed loss. Falling through an intended jump gap is rescued once per round.
+- **Insane ramps and pads.** Mega ramps, kicker ramps, table-top humps, boost pads (speed bursts) and launch pads that fling you into the air in the direction of their arrows. Plus your own boost (W/Shift), which refills fast and recharges when you ride close to enemy trails.
+- **Easy epic moments.**
+  - When a trail is right in front of you and your jump is ready, time slows down and a **JUMP!** prompt appears. Hopping it earns a **CLUTCH HOP** medal.
+  - Big takeoffs get slow motion and a cinematic camera, with **BIG AIR** and **HUGE AIR** medals.
+- **Nine arenas, different worlds.**
+  - Sunset Mesa: desert at golden hour.
+  - Harbor Yard: container port by the sea.
+  - Glacier Rift: ice shelves under an aurora, split by a rift.
+  - Rooftop Rush: skyscraper roofs linked by ramps.
+  - Orbital Station: low gravity next to a ringed planet.
+  - Neon Basin, Crimson Halo, Twin Decks and Golden Ziggurat: bigger reworks of the classic arenas.
+- **Easy on the eyes.** Per-arena bloom, dark floors and restrained neon.
+- **15 trail skins.** Solid, Pulse, Racing Stripes, Lightning, Datastream, Hex Shield, Chevrons, Ember, Plasma, Galaxy, Glitch, Prism, Circuit, Inferno and Aurora, with live previews in the garage. Rival bots show them off too.
+- **Six power-ups.** Boost Cell, Phase (ride through trails), EMP Pulse (shatters nearby trails), Overdrive (unlimited boost), Shield (survive one trail hit) and Long Line (double trail length).
+- **Arena collapse.** After 50 seconds a red energy wall closes in, forcing a showdown.
+- **Gentle bot rivals.** They plan ahead, steer around walls, cut each other off and make human-like mistakes. They pick on the player less. Difficulty can be easy, normal or hard, or adaptive (the default).
+- **Progression.** XP and levels on a fast early curve, 11 paints, 4 bikes, 15 trail skins and 9 arenas to unlock, three daily challenges, win streaks and medals.
+- **Graphics.** HDR rendering, real-time reflections, PBR bikes, procedural deserts, mountains, ocean, city and planet, speed blur, explosions with flying wheels, and a slow-motion kill-cam.
+- **Audio.** Everything is synthesized at runtime: engines, effects and an adaptive synthwave soundtrack.
+- **Platforms.** Keyboard, gamepad and touch controls, with automatic graphics quality.
 
 ## Controls
 

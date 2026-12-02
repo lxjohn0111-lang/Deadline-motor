@@ -24,6 +24,9 @@ uniform float uFlash; uniform vec3 uCamPos;
 varying vec2 vT; varying vec3 vWorld;
 vec3 hsv(float h, float s, float v) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return v * mix(vec3(1.0), k, s); }
 float h11(float p) { return fract(sin(p * 91.3458) * 47453.5453); }
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vn(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main() {
   float d = vT.x; float v = vT.y;
   float tail = smoothstep(uLen, max(uLen - 8.0, 0.0), d);
@@ -31,29 +34,83 @@ void main() {
   float camFade = smoothstep(1.5, 9.0, distance(uCamPos, vWorld));
   float top = smoothstep(0.82, 0.97, v) * (1.0 - smoothstep(0.985, 1.0, v) * 0.3);
   float bot = smoothstep(0.14, 0.0, v);
-  float body = 0.16 + 0.22 * pow(1.0 - v, 2.0);
-  float scan = 0.05 * smoothstep(0.4, 0.5, abs(fract(v * 10.0 - uTime * 0.6) - 0.5));
+  float body = 0.15 + 0.2 * pow(1.0 - v, 2.0);
   vec3 col = uColor;
-  float a = body + top * 1.7 + bot * 0.7 + scan;
-  if (uStyle == 1) {
-    float p = pow(0.5 + 0.5 * sin(d * 0.55 - uTime * 16.0), 10.0);
-    a += p * 0.9 * (0.4 + v);
-  } else if (uStyle == 2) {
+  float a = body + top * 1.5 + bot * 0.6;
+  if (uStyle == 0) {
+    a += 0.05 * smoothstep(0.4, 0.5, abs(fract(v * 10.0 - uTime * 0.6) - 0.5));
+  } else if (uStyle == 1) {            // pulse
+    a += pow(0.5 + 0.5 * sin(d * 0.55 - uTime * 16.0), 10.0) * 0.85 * (0.4 + v);
+  } else if (uStyle == 2) {            // datastream
     float cell = floor(d * 1.6);
-    float bars = step(0.72, fract(d * 1.6)) * step(0.35, h11(cell + floor(uTime * 8.0)));
-    float rows = step(0.5, fract(v * 6.0));
-    a += bars * rows * 0.7;
-  } else if (uStyle == 3) {
-    float n = h11(floor(d * 2.0) + floor(uTime * 12.0));
-    col = mix(uColor, vec3(1.0, 0.25, 0.05), smoothstep(0.0, 1.0, v) * 0.6);
-    a += n * 0.35 * smoothstep(0.3, 1.0, v);
+    a += step(0.72, fract(d * 1.6)) * step(0.35, h11(cell + floor(uTime * 8.0))) * step(0.5, fract(v * 6.0)) * 0.7;
+  } else if (uStyle == 3) {            // ember
+    col = mix(uColor, vec3(1.0, 0.25, 0.05), v * 0.6);
+    a += h11(floor(d * 2.0) + floor(uTime * 12.0)) * 0.35 * smoothstep(0.3, 1.0, v);
     a *= 0.85 + 0.15 * sin(uTime * 23.0 + d);
-  } else if (uStyle == 4) {
-    col = hsv(fract(d * 0.012 - uTime * 0.25), 0.75, 1.0);
+  } else if (uStyle == 4) {            // prism
+    col = hsv(fract(d * 0.012 - uTime * 0.25), 0.7, 1.0);
+  } else if (uStyle == 5) {            // lightning
+    float k = floor(uTime * 14.0);
+    float y = 0.5 + 0.28 * sin(d * 1.9 + k * 1.7) * sin(d * 0.47 - uTime * 3.0) + 0.1 * (h11(floor(d * 3.0) + k) - 0.5);
+    float bolt = smoothstep(0.07, 0.0, abs(v - y));
+    float y2 = 0.45 + 0.3 * sin(d * 1.3 - k * 2.3);
+    bolt += smoothstep(0.04, 0.0, abs(v - y2)) * 0.5;
+    col = mix(uColor, vec3(1.0), bolt * 0.75);
+    a = body * 0.6 + top * 1.2 + bolt * 2.2;
+  } else if (uStyle == 6) {            // hex
+    vec2 p = vec2(d * 0.9, v * 3.6);
+    vec2 r = vec2(1.0, 1.7320508);
+    vec2 hh = r * 0.5;
+    vec2 ga = mod(p, r) - hh; vec2 gb = mod(p - hh, r) - hh;
+    vec2 gv = dot(ga, ga) < dot(gb, gb) ? ga : gb;
+    float hd = max(abs(gv.x) * 0.866 + abs(gv.y) * 0.5, abs(gv.y));
+    float edge = smoothstep(0.4, 0.48, hd);
+    float pulse = h21(floor(p - gv)) ;
+    a = body * 0.5 + top * 1.3 + edge * 0.9 + step(0.92, fract(pulse + uTime * 0.4)) * 0.4;
+  } else if (uStyle == 7) {            // inferno
+    float n = vn(vec2(d * 0.7, v * 2.5 - uTime * 3.5)) * 0.65 + vn(vec2(d * 1.9, v * 5.0 - uTime * 6.0)) * 0.35;
+    float flame = smoothstep(0.15, 0.9, n + (1.0 - v) * 0.7 - 0.25);
+    col = mix(vec3(1.0, 0.12, 0.02), vec3(1.0, 0.8, 0.3), flame * (1.0 - v * 0.4));
+    col = mix(col, uColor, 0.25);
+    a = flame * 1.4 + top * 0.6;
+  } else if (uStyle == 8) {            // galaxy
+    vec2 c = floor(vec2(d * 3.0, v * 12.0));
+    float st = step(0.93, h21(c)) * (0.5 + 0.5 * sin(uTime * 4.0 + h21(c + 3.1) * 30.0));
+    float neb = vn(vec2(d * 0.25 + uTime * 0.05, v * 1.5));
+    col = mix(uColor * 0.6, vec3(0.55, 0.2, 1.0), neb);
+    col = mix(col, vec3(1.0), st);
+    a = 0.3 + neb * 0.5 + st * 2.0 + top * 1.1;
+  } else if (uStyle == 9) {            // racing stripes
+    float sdiag = step(0.55, fract((d + v * 2.0) * 0.22 - uTime * 1.2));
+    col = mix(uColor, vec3(1.0), sdiag * 0.55);
+    a = body + sdiag * 0.55 + top * 1.5;
+  } else if (uStyle == 10) {           // glitch
+    vec2 c = floor(vec2(d * 0.7, v * 5.0));
+    float r = h21(c + floor(uTime * 9.0));
+    col = r > 0.92 ? vec3(1.0, 0.15, 0.75) : r > 0.84 ? vec3(0.15, 1.0, 1.0) : uColor;
+    a = body + step(0.84, r) * 1.1 + top * 1.3 + step(0.97, fract(v * 18.0 + uTime * 3.0)) * 0.3;
+  } else if (uStyle == 11) {           // plasma
+    float pl = sin(d * 0.3 + uTime * 2.0) + sin(v * 7.0 - uTime * 3.0) + sin((d + v * 10.0) * 0.15 + uTime);
+    col = mix(uColor, hsv(fract(pl * 0.12 + uTime * 0.05), 0.65, 1.0), 0.6);
+    a = 0.4 + 0.3 * sin(pl * 2.5) + top * 1.2;
+  } else if (uStyle == 12) {           // aurora
+    float cur = pow(abs(sin(d * 0.35 + sin(d * 0.08 + uTime * 0.8) * 2.5)), 3.0);
+    col = mix(uColor, vec3(0.3, 1.0, 0.75), v);
+    a = cur * (1.2 - v * 0.6) + top * 1.0 + body * 0.5;
+  } else if (uStyle == 13) {           // circuit
+    float row = floor(v * 4.0);
+    float tr = smoothstep(0.08, 0.0, abs(fract(v * 4.0) - 0.5)) * step(0.3, h11(row + floor(d * 0.25)));
+    float via = smoothstep(0.06, 0.0, abs(fract(d * 0.25) - 0.5)) * step(0.5, h11(floor(d * 0.25) + row * 7.0));
+    float dotm = step(0.94, fract(d * 0.12 - uTime * 1.8 + row * 0.31)) * tr;
+    a = body * 0.5 + top * 1.2 + (tr + via) * 0.7 + dotm * 2.0;
+  } else if (uStyle == 14) {           // chevrons
+    float f = fract(d * 0.3 + abs(v - 0.5) * 0.9 + uTime * 2.2);
+    a = body * 0.6 + top * 1.2 + smoothstep(0.55, 0.6, f) * (1.0 - smoothstep(0.82, 0.87, f)) * 1.2;
   }
-  float hb = 1.0 + uBoost * 1.2 * exp(-d * 0.08);
-  float brightness = 1.3 * hb + uFlash * 2.5;
-  float alpha = clamp(a, 0.0, 1.6) * tail * head * uFade * camFade;
+  float hb = 1.0 + uBoost * 1.0 * exp(-d * 0.08);
+  float brightness = 1.05 * hb + uFlash * 2.0;
+  float alpha = clamp(a, 0.0, 1.8) * tail * head * uFade * camFade;
   gl_FragColor = vec4(col * brightness * alpha, 1.0);
 }`;
 

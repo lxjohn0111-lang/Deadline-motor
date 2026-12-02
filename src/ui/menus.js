@@ -1,6 +1,6 @@
 // Post-match and pause menus (the game boots straight into gameplay; menus only appear after a match / on pause).
 import { el, hexToCss } from '../core/utils.js';
-import { PAINTS, BODIES, TRAILS } from '../game/catalog.js';
+import { PAINTS, BODIES, TRAILS, trailPreview } from '../game/catalog.js';
 import { MAPS, THEMES } from '../world/maps.js';
 import { xpForLevel } from '../game/progress.js';
 
@@ -221,7 +221,10 @@ export class Menus {
     const lists = {
       paint: PAINTS.map((x) => ({ ...x, kind: 'paint', sw: x.rainbow ? 'linear-gradient(90deg,#f0f,#0ff,#ff0,#f0f)' : `linear-gradient(90deg, ${hexToCss(x.paint)}, ${hexToCss(x.trail)})` })),
       body: BODIES.map((x) => ({ ...x, kind: 'body' })),
-      trail: TRAILS.map((x) => ({ ...x, kind: 'trail' })),
+      trail: TRAILS.map((x) => {
+        const c = hexToCss((PAINTS.find((p) => p.id === sel.paint) || PAINTS[0]).trail);
+        return { ...x, kind: 'trail', sw: trailPreview(x.style, c) };
+      }),
     };
     const items = lists[tab].map((it) => {
       const locked = !prog.isUnlocked(it);

@@ -23,11 +23,43 @@ export const BODIES = [
 
 export const TRAILS = [
   { id: 'solid', name: 'Solid Wall', style: 0, level: 1 },
-  { id: 'pulse', name: 'Pulse', style: 1, level: 3 },
-  { id: 'data', name: 'Datastream', style: 2, level: 7 },
-  { id: 'ember', name: 'Ember', style: 3, level: 12 },
-  { id: 'prism', name: 'Prism', style: 4, level: 15 },
+  { id: 'pulse', name: 'Pulse', style: 1, level: 1 },
+  { id: 'stripes', name: 'Racing Stripes', style: 9, level: 2 },
+  { id: 'lightning', name: 'Lightning', style: 5, level: 3 },
+  { id: 'data', name: 'Datastream', style: 2, level: 4 },
+  { id: 'hex', name: 'Hex Shield', style: 6, level: 5 },
+  { id: 'chevron', name: 'Chevrons', style: 14, level: 6 },
+  { id: 'ember', name: 'Ember', style: 3, level: 7 },
+  { id: 'plasma', name: 'Plasma', style: 11, level: 8 },
+  { id: 'galaxy', name: 'Galaxy', style: 8, level: 10 },
+  { id: 'glitch', name: 'Glitch', style: 10, level: 12 },
+  { id: 'prism', name: 'Prism', style: 4, level: 14 },
+  { id: 'circuit', name: 'Circuit', style: 13, level: 16 },
+  { id: 'inferno', name: 'Inferno', style: 7, level: 18 },
+  { id: 'aurora', name: 'Aurora', style: 12, level: 20 },
 ];
+
+// Small CSS preview of each trail skin, tinted with the rider's trail colour.
+export function trailPreview(style, c) {
+  const t = c + '40';
+  switch (style) {
+    case 1: return `repeating-linear-gradient(90deg, ${t} 0 14px, ${c} 14px 19px)`;
+    case 2: return `repeating-linear-gradient(90deg, ${c} 0 3px, transparent 3px 9px), repeating-linear-gradient(0deg, ${t} 0 4px, transparent 4px 8px)`;
+    case 3: return `linear-gradient(0deg, ${c}, #ff4a10 60%, #ffc040)`;
+    case 4: return 'linear-gradient(90deg, #ff3a3a, #ffb03a, #fff03a, #5aff5a, #3affff, #3a6aff, #ff3aff)';
+    case 5: return `linear-gradient(168deg, ${t} 42%, #fff 46%, ${c} 49%, ${t} 53%), linear-gradient(195deg, transparent 55%, #ffffffaa 57%, transparent 60%)`;
+    case 6: return `radial-gradient(circle at 50% 50%, transparent 52%, ${c} 56%, transparent 62%) 0 0 / 13px 13px, ${t}`;
+    case 7: return 'linear-gradient(0deg, #ff1a00, #ff7a00 50%, #ffd860)';
+    case 8: return `radial-gradient(#fff 1px, transparent 1.6px) 0 0 / 9px 9px, linear-gradient(90deg, #2a0a50, ${c}, #5020a0)`;
+    case 9: return `repeating-linear-gradient(60deg, ${c} 0 9px, #ffffffaa 9px 15px)`;
+    case 10: return `linear-gradient(90deg, ${c} 0 30%, #ff20c0 30% 38%, ${c} 38% 70%, #20ffff 70% 76%, ${c} 76%)`;
+    case 11: return `linear-gradient(90deg, ${c}, #ff40c0, #40c0ff, ${c})`;
+    case 12: return `linear-gradient(90deg, ${c}, #40ffc0, ${c}, #40ffc0)`;
+    case 13: return `repeating-linear-gradient(0deg, transparent 0 7px, ${c} 7px 8px), repeating-linear-gradient(90deg, transparent 0 22px, ${c} 22px 23px), #05070c`;
+    case 14: return `repeating-linear-gradient(60deg, transparent 0 7px, ${c} 7px 10px), repeating-linear-gradient(-60deg, transparent 0 7px, ${c} 7px 10px), ${t}`;
+    default: return `linear-gradient(0deg, ${c} 0 10%, ${t} 10% 82%, #fff 82% 92%, ${c} 92%)`;
+  }
+}
 
 export const RANKS = [
   { level: 1, name: 'Rookie' },

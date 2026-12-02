@@ -109,7 +109,7 @@ export class Renderer {
     this.composer = new EffectComposer(this.r, rt);
     this.renderPass = new RenderPass(null, null);
     this.composer.addPass(this.renderPass);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q.bloomStrength, 0.55, 0.82);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), q.bloomStrength * (this.bloomScale ?? 0.55), 0.5, 0.9);
     this.composer.addPass(this.bloom);
     this.final = new ShaderPass(FinalShader);
     this.composer.addPass(this.final);
@@ -118,6 +118,12 @@ export class Renderer {
       this.fxaa = new FXAAPass();
       this.composer.addPass(this.fxaa);
     } else this.fxaa = null;
+  }
+
+  // Per-arena bloom (bright themes get less glow so nothing burns the eyes).
+  setBloom(scale) {
+    this.bloomScale = scale;
+    if (this.bloom) this.bloom.strength = this.quality.bloomStrength * scale;
   }
 
   resize() {

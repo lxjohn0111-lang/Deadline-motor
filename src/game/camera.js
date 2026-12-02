@@ -36,10 +36,15 @@ export class CameraRig {
     const sf = clamp((bike.speed - PHYS.base * 0.6) / (PHYS.boost - PHYS.base * 0.6), 0, 1.4);
     this.heading = dampAngle(this.heading, bike.h, bike.grounded ? 6.5 : 3.5, dt);
     this.lookBackBlend = damp(this.lookBackBlend, lookBack ? 1 : 0, 14, dt);
-    const dist = 6.1 + sf * 1.3 + (bike.boosting ? 0.6 : 0);
-    const height = 2.3 + (bike.grounded ? 0 : 0.4);
+    // big air: pull back, rise and swing to the side for a cinematic angle
+    const air = bike.grounded ? 0 : clamp((bike.airTime - 0.2) / 0.8, 0, 1);
+    this.airBlend = damp(this.airBlend || 0, air, air > (this.airBlend || 0) ? 3 : 5, dt);
+    const ab = this.airBlend;
+    const dist = 6.1 + sf * 1.3 + (bike.boosting ? 0.6 : 0) + ab * 5.5;
+    const height = 2.3 + (bike.grounded ? 0 : 0.4) + ab * 2.8;
     this.camY = damp(this.camY, bike.y + height, bike.grounded ? 7 : 3, dt);
-    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    const swing = ab * 0.5;
+    const fx = Math.sin(this.heading + swing), fz = Math.cos(this.heading + swing);
     const lb = this.lookBackBlend;
     const back = dist * (1 - 2 * lb);
     const px = bike.x - fx * back;
@@ -48,7 +53,7 @@ export class CameraRig {
     const ahead = 9 * (1 - 2 * lb);
     this.look.set(bike.x + fx * ahead, bike.y + 1.05, bike.z + fz * ahead);
     this.roll = damp(this.roll, -bike.lean * 0.28 * (1 - lb), 6, dt);
-    const fovTarget = this.baseFov + sf * 9 + (bike.boosting ? 6 : 0) + (bike.overdrive > 0 ? 4 : 0);
+    const fovTarget = this.baseFov + sf * 9 + (bike.boosting || bike.padBoost > 0 ? 6 : 0) + (bike.overdrive > 0 ? 4 : 0) + ab * 6;
     this.fov = damp(this.fov, fovTarget, 4, dt);
   }
 
