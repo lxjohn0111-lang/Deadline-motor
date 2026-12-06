@@ -91,6 +91,10 @@ async function start() {
     canvas.__lost = true;
   });
   canvas.addEventListener('webglcontextrestored', () => { canvas.__lost = false; location.reload(); });
+  // Persist progress (CrazyGames data module) when the player leaves or hides the tab.
+  const flush = () => { try { progress.save(); } catch (_) { /* ignore */ } };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   window.__cutline = game; // handy for debugging in the console
 
   try {

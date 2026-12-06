@@ -8,7 +8,8 @@
     "preview": "vite preview",
     "zip": "node tools/zip.mjs",
     "package": "vite build && node tools/zip.mjs",
-    "build:artifact": "vite build --mode artifact && node tools/artifact.mjs"
+    "build:artifact": "vite build --mode artifact && node tools/artifact.mjs",
+    "crazygames": "vite build && node tools/single.mjs"
   },
   "repository": {
     "type": "git",
