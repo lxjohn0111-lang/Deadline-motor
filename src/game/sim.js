@@ -6,10 +6,10 @@ import { PHYS } from '../entities/bike.js';
 import { POWERUPS } from './catalog.js';
 
 export const ZONE = {
-  start: 50,        // seconds after GO when the collapse begins
-  shrink: 32,       // seconds to reach the minimum radius
+  start: 60,        // seconds after GO when the collapse begins
+  shrink: 35,       // seconds to reach the minimum radius
   minR: 18,
-  finalStart: 105,  // after this, the zone closes completely
+  finalStart: 125,  // after this, the zone closes completely
   finalShrink: 12,
 };
 
@@ -28,6 +28,7 @@ export class Sim {
     this._hit = { t: 0, u: 0, owner: -1, x: 0, z: 0, base: 0 };
     this._near = { x: 0, z: 0, owner: -1, base: 0, seg: -1 };
     this.trailBase = arena.trail.start;
+    this.playerId = (bikes.find((b) => b.isPlayer) || { id: -99 }).id;
   }
 
   resetRound() {
@@ -156,6 +157,11 @@ export class Sim {
       if (seg >= 0 && b.invuln <= 0) {
         if (b.phase > 0) {
           if (!b._phaseMsg || this.time - b._phaseMsg > 0.4) { b._phaseMsg = this.time; this.events.push({ type: 'phaseThrough', bike: b }); }
+        } else if (b.rookieSaves > 0) {
+          // new players: the first trail hit of a round phases you through instead
+          b.rookieSaves--;
+          b.phase = 1.6;
+          this.events.push({ type: 'rookieSave', bike: b, x: hit.x, y: b.y, z: hit.z });
         } else if (b.shield > 0) {
           b.shield = 0; b.invuln = 0.7;
           const victimTrail = this.bikes.find((o) => o.id === hit.owner)?.trail;

@@ -93,7 +93,7 @@ export class Menus {
       <div class="actions">
         <div class="row">
           <button class="btn primary b-next">NEXT MATCH <span class="cd"></span></button>
-          <button class="btn reward b-double" ${r.canDouble ? '' : 'disabled'}>▶ 2× XP</button>
+          ${r.canDouble ? '<button class="btn reward b-double">▶ 2× XP</button>' : ''}
         </div>
         <div class="row">
           <button class="btn b-garage">GARAGE</button>

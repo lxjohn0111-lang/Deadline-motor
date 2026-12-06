@@ -10,4 +10,6 @@
 
 **Progress saving.** Saving uses the CrazyGames SDK data module (`SDK.data.getItem` / `SDK.data.setItem`, key `cutline_profile_v1`). It is read right after `SDK.init()` and written after every match, every garage or settings change, and when the tab is hidden or closed. Outside CrazyGames it falls back to localStorage.
 
+**Ads.** Ads are switched off for Basic Launch (`adsEnabled: false` in `src/core/sdk.js`). The game makes no midgame, rewarded or banner calls. Set it to `true` and rebuild if you move to a full launch.
+
 **Rebuild.** Run `npm run crazygames` to regenerate `index.html` and `cutline.zip`.

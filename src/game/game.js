@@ -337,6 +337,8 @@ export class Game {
       if (!b.isPlayer) b.brain = new BotBrain(b, skill * rand(0.9, 1.08));
     });
     this.playerControl = this.input.hasInteracted && this.state !== 'menu';
+    // Rookie save: up to level 6 the first trail hit of each round is forgiven.
+    this.player.rookieSaves = this.progress.data.level <= 6 ? 1 : 0;
     this.player.brain = this.playerControl ? null : new BotBrain(this.player, 0.8, { aggression: 0.5, pickupLove: 0.9 });
     this.fastForward = false;
     this.spectateId = -1;
@@ -434,7 +436,7 @@ export class Game {
     this.enterAttract();
     this.menus.results({
       place, standings, player, xpLines, xpTotal, startLevel, startXp,
-      levels: res.levels, unlocks: res.unlocks, mapName: this.mapDef.name, canDouble: CG.ready,
+      levels: res.levels, unlocks: res.unlocks, mapName: this.mapDef.name, canDouble: CG.ready && CG.adsEnabled,
     });
   }
 
@@ -451,7 +453,7 @@ export class Game {
     this.exitGarage(true);
     if (this.matchesPlayed > 0) {
       this.audio.silenceEngines();
-      await CG.requestAd('midgame');
+      if (CG.adsEnabled) await CG.requestAd('midgame');
     }
     this.startMatch(this.pickNextMap());
   }
@@ -480,7 +482,7 @@ export class Game {
   }
 
   showBanner(id) {
-    if (!CG.ready) return;
+    if (!CG.ready || !CG.adsEnabled) return;
     const elb = document.getElementById(id);
     if (elb) { elb.classList.add('on'); CG.showBanner(id); }
   }
@@ -654,6 +656,15 @@ export class Game {
         case 'pad':
           if (e.bike === P) { this.audio.boost(); this.rig.addTrauma(0.1); if (!menu) this.hud.popup('BOOST PAD', '»'); }
           if (this.isNearCamera(e.x, e.z, 60)) this.fx.ring(e.x, e.y + 0.08, e.z, new THREE.Color(0.2, 1, 0.8), 0.4, 1, 6);
+          break;
+        case 'rookieSave':
+          this.fx.sparkBurst(e.x, e.y + 0.8, e.z, new THREE.Color(0.4, 1, 0.9), 40, 10);
+          if (e.bike === P && !menu) {
+            this.hud.announce('SAVED!', { sub: 'ROOKIE SHIELD · NEXT HIT COUNTS', duration: 1500 });
+            this.audio.shieldBreak();
+            this.slowmo = Math.max(this.slowmo, 0.5);
+            this.slowmoScale = 0.35;
+          }
           break;
         case 'bumper':
           this.arena.flashBumper(e.x, e.z);
@@ -944,7 +955,7 @@ export class Game {
       this.sim.racing = true;
       this.hud.announce('GO', { count: true, duration: 700 });
       this.audio.beep(true);
-      for (const b of this.bikes) { b.speed = PHYS.base * 0.75; b.invuln = 1.6; }
+      for (const b of this.bikes) { b.speed = PHYS.base * 0.75; b.invuln = 3; }
       if (this.round === 1 && !this.progress.data.tutorialDone) this.tutorialT = 0;
     }
   }

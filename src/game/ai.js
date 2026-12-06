@@ -72,7 +72,10 @@ export class BotBrain {
       if (g === null || arena.groundAt(ex, ez, y) === null) { out.ttc = t; out.cause = 'void'; return out; }
       if (arena.walls.intersect(f0x, f0z, ex, ez, y + 0.25, y + 1.2)) { out.ttc = t; out.cause = 'wall'; return out; }
       if (grid.intersect(f0x, f0z, f1x, f1z, y + 0.12, y + 1.25, b.id, 8.0, this._hit) >= 0) {
-        out.ttc = t; out.cause = 'trail'; out.owner = this._hit.owner; return out;
+        // Bots react late to the player's trail: far-off parts of it go unnoticed, so they often
+        // ride straight into the player's line.
+        const late = this._hit.owner === sim.playerId && t > this.noticePlayer;
+        if (!late) { out.ttc = t; out.cause = 'trail'; out.owner = this._hit.owner; return out; }
       }
       if (zoneSoon) {
         const r = sim.zoneRadiusAt(sim.time + t);
@@ -104,31 +107,44 @@ export class BotBrain {
   pickTarget(sim) {
     const b = this.bike;
     let best = null, bestScore = Infinity;
+    // only the two nearest bots hunt the player; the rest roam (keeps bots from piling into each other)
+    let chasers = 0;
+    for (const o of sim.bikes) if (o !== b && o.alive && o.brain && o.brain.targetIsPlayer) chasers++;
     for (const o of sim.bikes) {
       if (o === b || !o.alive) continue;
+      if (o.isPlayer && chasers >= 2 && !this.targetIsPlayer) continue;
+      if (!o.isPlayer) continue; // bots don't hunt each other
       let d = Math.hypot(o.x - b.x, o.z - b.z);
       if (Math.abs(o.y - b.y) > 3) d += 40;
-      if (o.isPlayer) d *= 1.25; // pick on the player a bit less
+      if (o.isPlayer) d *= 0.7; // ride around the player (and into their line)
       if (d < bestScore) { bestScore = d; best = o; }
     }
-    return bestScore < 90 ? best : null;
+    const t = bestScore < 90 ? best : null;
+    this.targetIsPlayer = !!(t && t.isPlayer);
+    return t;
   }
 
   think(sim) {
     const b = this.bike;
-    const horizon = 0.9 + this.skill * 0.7;
+    const horizon = 1.2 + this.skill * 0.6;
+    // The last one or two bots ride more carefully so the round doesn't fizzle out early.
+    let bots = 0;
+    for (const o of sim.bikes) if (o.alive && !o.isPlayer) bots++;
+    const survivor = bots <= 2;
+    this.noticePlayer = survivor ? 0.75 : 0.22 + this.skill * 0.2;
     const target = this.passive ? null : this.pickTarget(sim);
     let desX = 0, desZ = 0, aggr = 0;
     if (target) {
       const dist = Math.hypot(target.x - b.x, target.z - b.z);
       const t = clamp(dist / (b.speed + 1), 0.3, 1.6);
-      const lead = 5 + 9 * this.skill;
+      // Precise cut-offs on the player only for skilled bots; others mostly just chase.
+      const lead = target.isPlayer ? 2 + 6 * this.skill * this.skill : 5 + 9 * this.skill;
       const px = target.x + Math.sin(target.h) * (target.speed * t + lead);
       const pz = target.z + Math.cos(target.h) * (target.speed * t + lead);
       const dx = px - b.x, dz = pz - b.z;
       const l = Math.hypot(dx, dz) || 1;
       desX = dx / l; desZ = dz / l;
-      aggr = this.aggression * (0.4 + this.skill * 0.6) * clamp(1.4 - dist / 70, 0, 1);
+      aggr = this.aggression * (0.4 + this.skill * 0.6) * clamp(1.4 - dist / 70, 0, 1) * (survivor ? 0.5 : 1) * (target.isPlayer ? 1 : 0.35);
     }
     // nearest pickup
     let pkX = 0, pkZ = 0, pkW = 0;
@@ -146,7 +162,15 @@ export class BotBrain {
 
     let best = null, bestS = -Infinity;
     const out = {};
-    const noise = (1 - this.skill) * 0.9;
+    const noise = (1 - this.skill) * 0.4;
+    // steer away from crowds of other bots (their crossing trails are what kills bots)
+    let crowdX = 0, crowdZ = 0;
+    for (const o of sim.bikes) {
+      if (o === b || !o.alive || o.isPlayer) continue;
+      const dx = o.x - b.x, dz = o.z - b.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 40 && d > 0.1) { crowdX += (dx / d) * (1 - d / 40); crowdZ += (dz / d) * (1 - d / 40); }
+    }
     for (const c of CANDIDATES) {
       const r = this.probe(sim, c.s, c.brake, horizon, out);
       let s = (r.ttc / horizon) * 4;
@@ -158,6 +182,7 @@ export class BotBrain {
         if (aggr > 0) s += aggr * (ex * desX + ez * desZ);
         if (pkW > 0) s += pkW * (ex * pkX + ez * pkZ);
         s += centerW * (ex * cdx / cDist + ez * cdz / cDist);
+        s -= 1.3 * (ex * crowdX + ez * crowdZ);
       }
       if (c.brake) s -= 0.35;
       s -= 0.18 * Math.abs(c.s - this.steer);
@@ -174,7 +199,8 @@ export class BotBrain {
       const land = b.speed * 0.85;
       const lx = b.x + Math.sin(b.h) * land, lz = b.z + Math.cos(b.h) * land;
       const safe = sim.arena.groundAt(lx, lz, b.y + 2) !== null && !sim.arena.walls.intersect(b.x, b.z, lx, lz, b.y + 1.4, b.y + 2.4);
-      if (straight.cause === 'trail' && safe && Math.random() < 0.35 + this.skill * 0.6) {
+      const jumpOdds = straight.owner === sim.playerId && !survivor ? 0.15 + this.skill * 0.3 : 0.35 + this.skill * 0.6;
+      if (straight.cause === 'trail' && safe && Math.random() < jumpOdds) {
         b.input.jump = true;
         this.steer = 0;
         this.brake = false;
@@ -191,7 +217,7 @@ export class BotBrain {
     if (!best.survived) this.boostTimer = 0;
 
     // Human-like mistakes for lower skill: misjudging trails, never steering into walls or the void
-    if (this.mistake <= 0 && Math.random() < (1 - this.skill) * 0.025) {
+    if (this.mistake <= 0 && this.allowMistakes && Math.random() < (1 - this.skill) * 0.025) {
       const ms = rand(-1, 1);
       const r = this.probe(sim, ms, false, 0.9, {});
       if (r.cause !== 'void' && r.cause !== 'wall' && r.cause !== 'zone') {

@@ -11,6 +11,8 @@ export const CG = {
   adPlaying: false,
   device: 'desktop',
   muteAudio: false,
+  // Basic Launch on CrazyGames does not allow ads: keep this false until the game moves to a full launch.
+  adsEnabled: false,
 
   async init() {
     try {
@@ -66,7 +68,7 @@ export const CG = {
   // Shows an ad. Resolves true when it finished (or rewarded granted), false on error / unavailable.
   requestAd(type = 'midgame') {
     return new Promise((resolve) => {
-      if (!this.ready || !this.sdk) { resolve(false); return; }
+      if (!this.adsEnabled || !this.ready || !this.sdk) { resolve(false); return; }
       let settled = false;
       const done = (ok) => {
         if (settled) return;
@@ -101,12 +103,13 @@ export const CG = {
 
   // Responsive banner in the post-match screen (never during gameplay).
   showBanner(containerId) {
+    if (!this.adsEnabled) return;
     this._call((s) => {
       const p = s.banner.requestResponsiveBanner(containerId);
       if (p && p.catch) p.catch(() => {});
     });
   },
-  clearBanners() { this._call((s) => s.banner.clearAllBanners()); },
+  clearBanners() { if (this.adsEnabled) this._call((s) => s.banner.clearAllBanners()); },
 
   // Cloud-synced storage via SDK data module, with localStorage fallback.
   getItem(key) {
